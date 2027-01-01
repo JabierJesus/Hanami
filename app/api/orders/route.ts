@@ -552,6 +552,13 @@ export async function POST(request: Request) {
       );
     }
 
+    if (payment.status === "approved" || payment.status === "late_approved") {
+      return NextResponse.json(
+        { error: "El pedido ya tiene un pago aprobado." },
+        { status: 409 },
+      );
+    }
+
     const returnBaseUrl = getKlapReturnBaseUrl();
     const returnUrl = `${returnBaseUrl}/confirmacion?pedido=${encodeURIComponent(orderId)}`;
     try {
