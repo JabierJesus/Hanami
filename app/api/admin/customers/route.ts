@@ -40,7 +40,7 @@ export async function GET(request: Request) {
 
     const { data, error } = await supabaseServer
       .from("customers")
-      .select("id, name, phone, email")
+      .select("id, name, phone, email, birthday, marketing_consent")
       .or(`name.ilike.%${search}%,phone.ilike.%${search}%`)
       .order("name", {
         ascending: true,
@@ -195,4 +195,20 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
+}
+
+export async function PATCH(request: Request) {
+  const { authorized } = await requireAdmin();
+  if (!authorized) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+  const id = typeof body?.id === "string" ? body.id : "";
+  const name = typeof body?.name === "string" ? body.name.trim() : "";
+  const phone = body?.phone === null || typeof body?.phone === "string" ? (body.phone as string | null)?.trim() || null : undefined;
+  const email = body?.email === null || typeof body?.email === "string" ? (body.email as string | null)?.trim() || null : undefined;
+  const birthday = body?.birthday === null || typeof body?.birthday === "string" ? body.birthday || null : undefined;
+  const marketingConsent = typeof body?.marketingConsent === "boolean" ? body.marketingConsent : undefined;
+  if (!id || !name || phone === undefined || email === undefined || birthday === undefined || marketingConsent === undefined) return NextResponse.json({ error: "Datos de cliente incompletos" }, { status: 400 });
+  const { data, error } = await supabaseServer.from("customers").update({ name, phone, email, birthday, marketing_consent: marketingConsent, marketing_consent_at: marketingConsent ? new Date().toISOString() : null }).eq("id", id).select("id,name,phone,email,birthday,marketing_consent").single();
+  if (error) { console.error("Customer update error:", error); return NextResponse.json({ error: "No se pudo actualizar el cliente" }, { status: 500 }); }
+  return NextResponse.json({ customer: data });
 }

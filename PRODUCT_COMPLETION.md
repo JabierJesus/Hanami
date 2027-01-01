@@ -9,12 +9,12 @@ This is an initial source audit, not a completed visual or operational acceptanc
 
 ## Outstanding product work
 
-- Dashboard: replace the current navigation-only dashboard and placeholder copy with defined sales, order and inventory metrics. Define date/time boundaries and distinguish recorded sales from confirmed payments.
-- Customers: profile editing, purchase history, birthdays, loyalty and consent management need schema/privilege review and UI implementation. Contact search is not a complete CRM.
+- Dashboard: **implemented in part**. The dashboard now shows recorded revenue, order count, average ticket, best-selling products, period/location/brand filters and CSV sales export. It still needs inventory metrics and a formal distinction between recorded sales and confirmed payments.
+- Customers: contact search and purchase history are now available in administration. Profile editing, birthdays, loyalty and consent management still need schema/privilege review and UI implementation.
 - Locations: the current endpoint lists active locations; no location-management page exists. Confirm editable business fields before adding mutations.
 - Employees: no permission-management page exists. Membership provisioning requires the existing privileged administration path; do not grant service-role access as a shortcut.
-- POS: category selection, customer search and cash/transfer/manual-card selectors exist. Receipt printing, product search, transaction recovery, duplicate submission handling and tablet ergonomics still need end-to-end review.
-- Storefronts: brand configuration and catalog routing exist. Audit both brands' full journey visually, including cart, pickup scheduling, confirmation, promotions and mobile states.
+- POS: product search, category selection, customer association, cash/transfer/manual-card selectors, post-sale receipt printing and next-sale controls are implemented. Scheduled pickup is now available online. Transaction recovery, duplicate submission handling and full tablet ergonomics still need end-to-end review.
+- Storefronts: brand configuration and catalog routing exist; scheduled pickup and a centralized contact page are implemented. Audit both brands' full journey visually, including cart, confirmation, promotions and mobile states.
 - Products: verify brand visibility and variations through both the editor and storefront before describing them as complete.
 - Orders and inventory: existing management pages require operational review, including location/brand filters and movement history.
 - Reports/exports: define useful daily sales and reconciliation exports with safe handling of customer data.
