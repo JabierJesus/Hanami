@@ -1,101 +1,19 @@
-import Link from "next/link";
+"use client";
 
-const adminSections = [
-  {
-    title: "Pedidos",
-    description:
-      "Revisa pedidos nuevos, prepara pedidos y actualiza su estado.",
-    href: "/admin/orders",
-    icon: "🧾",
-    action: "Ver pedidos",
-  },
-  {
-    title: "Inventario",
-    description:
-      "Controla el stock de cada producto en cada local.",
-    href: "/admin/inventory",
-    icon: "📦",
-    action: "Ver inventario",
-  },
-  {
-    title: "Productos",
-    description:
-      "Administra productos, precios, categorías, imágenes y disponibilidad.",
-    href: "/admin/products",
-    icon: "🍡",
-    action: "Ver productos",
-  },
-];
+import { useEffect, useMemo, useState } from "react";
+
+type Order = { order_number: number; total: number; created_at: string; status: string; location_id: string | null; storefront_brand: "hanami" | "mirador" | null; order_items?: { product_name: string; quantity: number }[] };
+type Location = { id: string; name: string };
+const money = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 });
 
 export default function AdminPage() {
-  return (
-    <main className="min-h-screen bg-zinc-950 px-6 py-10">
-      <div className="mx-auto max-w-6xl">
-        <header className="mb-10">
-          <p className="text-sm font-semibold uppercase tracking-wider text-zinc-500">
-            Hanami
-          </p>
-
-          <h1 className="mt-2 text-4xl font-bold tracking-tight text-white">
-            Administración
-          </h1>
-
-          <p className="mt-3 max-w-2xl text-zinc-400">
-            Gestiona los pedidos, productos e inventario de Hanami
-            desde un solo lugar.
-          </p>
-        </header>
-
-        <section className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {adminSections.map((section) => (
-            <Link
-              key={section.href}
-              href={section.href}
-              className="group rounded-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-sm transition hover:-translate-y-1 hover:border-zinc-700 hover:bg-zinc-800 hover:shadow-lg"
-            >
-              <div className="flex items-start justify-between">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950 text-2xl">
-                  {section.icon}
-                </div>
-
-                <span className="text-zinc-600 transition group-hover:translate-x-1 group-hover:text-zinc-300">
-                  →
-                </span>
-              </div>
-
-              <h2 className="mt-6 text-xl font-bold text-white">
-                {section.title}
-              </h2>
-
-              <p className="mt-2 min-h-[48px] text-sm leading-6 text-zinc-400">
-                {section.description}
-              </p>
-
-              <p className="mt-5 text-sm font-semibold text-zinc-200">
-                {section.action} →
-              </p>
-            </Link>
-          ))}
-        </section>
-
-        <section className="mt-10 rounded-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-sm">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div>
-              <h2 className="text-lg font-bold text-white">
-                Centro de administración
-              </h2>
-
-              <p className="mt-1 text-sm text-zinc-400">
-                Más herramientas para Hanami se irán agregando aquí.
-              </p>
-            </div>
-
-            <span className="w-fit rounded-full border border-green-900/50 bg-green-950/50 px-3 py-1 text-xs font-semibold text-green-400">
-              Sistema activo
-            </span>
-          </div>
-        </section>
-      </div>
-    </main>
-  );
+  const [orders, setOrders] = useState<Order[]>([]), [locations, setLocations] = useState<Location[]>([]), [loading, setLoading] = useState(true), [error, setError] = useState(""), [now, setNow] = useState<number | null>(null);
+  const [range, setRange] = useState("30"), [location, setLocation] = useState(""), [brand, setBrand] = useState("");
+  useEffect(() => { setNow(Date.now()); Promise.all([fetch("/api/admin/orders", { cache: "no-store" }).then(r => r.ok ? r.json() : Promise.reject()), fetch("/api/admin/locations", { cache: "no-store" }).then(r => r.ok ? r.json() : Promise.reject())]).then(([loadedOrders, loadedLocations]) => { setOrders(loadedOrders); setLocations(loadedLocations); }).catch(() => setError("No se pudieron cargar los indicadores.")).finally(() => setLoading(false)); }, []);
+  const filtered = useMemo(() => { const since = (now ?? 0) - Number(range) * 86400000; return orders.filter(o => (now === null || new Date(o.created_at).getTime() >= since) && (!location || o.location_id === location) && (!brand || o.storefront_brand === brand)); }, [orders, range, location, brand, now]);
+  const metrics = useMemo(() => { const completed = filtered.filter(o => !["cancelled", "rejected"].includes(o.status)); const revenue = completed.reduce((sum, o) => sum + Number(o.total || 0), 0); const products = new Map<string, number>(); completed.forEach(o => o.order_items?.forEach(i => products.set(i.product_name, (products.get(i.product_name) || 0) + i.quantity))); return { completed, revenue, average: completed.length ? revenue / completed.length : 0, products: [...products.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5) }; }, [filtered]);
+  function exportCsv() { const rows = [["pedido", "fecha", "marca", "local", "estado", "total"], ...filtered.map(o => [o.order_number, new Date(o.created_at).toLocaleString("es-CL"), o.storefront_brand || "", locations.find(l => l.id === o.location_id)?.name || "", o.status, o.total])]; const csv = rows.map(row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(",")).join("\n"); const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" })); link.download = "ventas-hanami.csv"; link.click(); URL.revokeObjectURL(link.href); }
+  return <main className="min-h-screen px-4 py-8 sm:px-6"><div className="mx-auto max-w-6xl"><div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="text-sm font-semibold uppercase tracking-wider text-zinc-500">Operación</p><h1 className="mt-2 text-3xl font-bold text-white">Resumen del negocio</h1><p className="mt-2 text-zinc-400">Ventas registradas, pedidos e inventario comercial.</p></div><button onClick={exportCsv} disabled={!filtered.length} className="rounded-xl border border-zinc-700 px-4 py-2 text-sm font-semibold disabled:opacity-40">Descargar CSV</button></div>
+    <div className="mt-6 grid gap-3 sm:grid-cols-3"><label className="text-sm text-zinc-400">Período<select value={range} onChange={e => setRange(e.target.value)} className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2 text-white"><option value="7">Últimos 7 días</option><option value="30">Últimos 30 días</option><option value="90">Últimos 90 días</option><option value="365">Último año</option></select></label><label className="text-sm text-zinc-400">Local<select value={location} onChange={e => setLocation(e.target.value)} className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2 text-white"><option value="">Todos los locales</option>{locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label><label className="text-sm text-zinc-400">Marca<select value={brand} onChange={e => setBrand(e.target.value)} className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2 text-white"><option value="">Todas</option><option value="hanami">Hanami</option><option value="mirador">Mirador</option></select></label></div>
+    {error && <p role="alert" className="mt-6 rounded-xl border border-red-800 bg-red-950/30 p-4 text-red-200">{error}</p>}{loading ? <p className="mt-8 text-zinc-400">Cargando indicadores…</p> : <><section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[["Ventas", money.format(metrics.revenue)], ["Pedidos", metrics.completed.length], ["Ticket promedio", money.format(metrics.average)], ["Pedidos filtrados", filtered.length]].map(([label, value]) => <div key={String(label)} className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5"><p className="text-sm text-zinc-400">{label}</p><p className="mt-2 text-2xl font-bold text-white">{value}</p></div>)}</section><section className="mt-6 rounded-2xl border border-zinc-800 bg-zinc-900 p-5"><h2 className="font-semibold text-white">Productos más vendidos</h2>{metrics.products.length ? <ol className="mt-4 space-y-3">{metrics.products.map(([name, quantity], index) => <li key={name} className="flex justify-between border-b border-zinc-800 pb-3 text-sm"><span><span className="mr-3 text-zinc-500">{index + 1}</span>{name}</span><span className="font-semibold text-zinc-300">{quantity} unidades</span></li>)}</ol> : <p className="mt-4 text-sm text-zinc-500">No hay ventas para los filtros seleccionados.</p>}</section></>}</div></main>;
 }
