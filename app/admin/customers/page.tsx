@@ -1,0 +1,46 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+
+type Customer = { id: string; name: string; phone: string | null; email: string | null };
+
+export default function CustomersPage() {
+  const [search, setSearch] = useState("");
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [searched, setSearched] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (loading || !search.trim()) return;
+    setLoading(true);
+    setError("");
+    setCustomers([]);
+    try {
+      const response = await fetch(`/api/admin/customers?search=${encodeURIComponent(search.trim())}`, { cache: "no-store" });
+      if (!response.ok) throw new Error(response.status === 401 ? "Tu sesión no permite consultar clientes. Inicia sesión nuevamente." : "No se pudieron consultar los clientes. Intenta nuevamente.");
+      const data = await response.json();
+      setCustomers(data.customers);
+      setSearched(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudieron consultar los clientes.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+    <h1 className="text-3xl font-bold">Clientes</h1>
+    <p className="mt-2 text-zinc-400">Consulta los datos de contacto registrados. Se muestran hasta 20 coincidencias.</p>
+    <form onSubmit={submit} className="my-6 flex flex-col gap-3 sm:flex-row sm:items-end">
+      <div className="flex-1"><label htmlFor="customer-search" className="mb-2 block text-sm">Nombre o teléfono</label><input id="customer-search" value={search} onChange={event => setSearch(event.target.value)} maxLength={100} required disabled={loading} className="w-full rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3" /></div>
+      <button disabled={loading || !search.trim()} className="rounded-xl bg-white px-6 py-3 font-semibold text-zinc-950 disabled:opacity-50">{loading ? "Buscando…" : "Buscar"}</button>
+    </form>
+    {error && <p role="alert" className="mb-4 rounded-xl border border-red-800 p-4 text-red-200">{error}</p>}
+    <div aria-live="polite" aria-busy={loading}>
+      {!loading && !error && customers.length === 0 && <p className="rounded-xl border border-zinc-800 p-6 text-zinc-400">{searched ? "No encontramos clientes. Prueba con otro nombre o teléfono." : "Busca un cliente para consultar su información."}</p>}
+      <ul className="grid gap-4 sm:grid-cols-2">{customers.map(customer => <li key={customer.id} className="min-w-0 rounded-xl border border-zinc-800 bg-zinc-900 p-5"><h2 className="break-words text-lg font-semibold">{customer.name}</h2><dl className="mt-3 space-y-2 text-sm"><div><dt className="text-zinc-400">Teléfono</dt><dd className="break-words">{customer.phone || "No registrado"}</dd></div><div><dt className="text-zinc-400">Correo electrónico</dt><dd className="break-words">{customer.email || "No registrado"}</dd></div></dl></li>)}</ul>
+    </div>
+  </main>;
+}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import AdminLogoutButton from "@/components/AdminLogoutButton";
 
 const navigation = [
+  { name: "Clientes", href: "/admin/customers", icon: "C" },
   { name: "Dashboard", href: "/admin", icon: "D" },
   { name: "Pedidos", href: "/admin/orders", icon: "P" },
   { name: "POS", href: "/admin/pos", icon: "POS" },
