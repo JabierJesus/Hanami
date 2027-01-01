@@ -110,7 +110,11 @@ export function isValidKlapWebhookSignature(
   received: string | null,
 ) {
   if (!received) return false;
-  return isKlapWebhookSignatureValid(referenceId, klapOrderId, getApiKey(), received);
+  try {
+    return isKlapWebhookSignatureValid(referenceId, klapOrderId, getApiKey(), received);
+  } catch {
+    return false;
+  }
 }
 
 export function getKlapWebhookBaseUrl() {

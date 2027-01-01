@@ -21,9 +21,9 @@ export type HanamiRuntimeConfig = {
   vercelEnv?: VercelEnv;
   nodeEnv?: string;
   supabaseUrl: string;
-  klapApiBaseUrl: string;
-  klapWebhookBaseUrl: string;
-  klapReturnBaseUrl: string;
+  klapApiBaseUrl?: string;
+  klapWebhookBaseUrl?: string;
+  klapReturnBaseUrl?: string;
   sandboxCheckoutEnabled: boolean;
 };
 
@@ -65,9 +65,7 @@ export function parseRuntimeConfig(env: RuntimeEnvironment): HanamiRuntimeConfig
     ? enumValue(env.VERCEL_ENV, "VERCEL_ENV", ["development", "preview", "production"] as const)
     : undefined;
   const supabaseUrl = required(env.NEXT_PUBLIC_SUPABASE_URL, "NEXT_PUBLIC_SUPABASE_URL");
-  const klapApiBaseUrl = withoutTrailingSlash(required(env.KLAP_API_BASE_URL, "KLAP_API_BASE_URL"));
-  const webhookBaseUrl = withoutTrailingSlash(required(env.KLAP_WEBHOOK_BASE_URL, "KLAP_WEBHOOK_BASE_URL"));
-  const returnBaseUrl = withoutTrailingSlash(required(env.KLAP_RETURN_BASE_URL, "KLAP_RETURN_BASE_URL"));
+  const sandboxCheckoutEnabled = env.NEXT_PUBLIC_HANAMI_SANDBOX_CHECKOUT === "true";
 
   if (klapEnv !== "sandbox") {
     fail("Klap production is disabled until explicitly authorized and implemented");
@@ -96,28 +94,32 @@ export function parseRuntimeConfig(env: RuntimeEnvironment): HanamiRuntimeConfig
     fail("HANAMI_ENV=staging requires a hosted HTTPS Supabase project");
   }
 
-  const klapApi = parseUrl(klapApiBaseUrl, "KLAP_API_BASE_URL");
-  if (klapApi.origin !== KLAP_SANDBOX_API_ORIGIN || klapApi.pathname !== "/") {
-    fail("sandbox Klap requests must use the official sandbox origin");
-  }
+  let klapApiBaseUrl: string | undefined;
+  let webhookBaseUrl: string | undefined;
+  let returnBaseUrl: string | undefined;
+  if (sandboxCheckoutEnabled) {
+    klapApiBaseUrl = withoutTrailingSlash(required(env.KLAP_API_BASE_URL, "KLAP_API_BASE_URL"));
+    webhookBaseUrl = withoutTrailingSlash(required(env.KLAP_WEBHOOK_BASE_URL, "KLAP_WEBHOOK_BASE_URL"));
+    returnBaseUrl = withoutTrailingSlash(required(env.KLAP_RETURN_BASE_URL, "KLAP_RETURN_BASE_URL"));
 
-  const webhook = parseUrl(webhookBaseUrl, "KLAP_WEBHOOK_BASE_URL");
-  if (webhook.protocol !== "https:" || webhook.username || webhook.password) {
-    fail("KLAP_WEBHOOK_BASE_URL must be an HTTPS URL without embedded credentials");
-  }
+    const klapApi = parseUrl(klapApiBaseUrl, "KLAP_API_BASE_URL");
+    if (klapApi.origin !== KLAP_SANDBOX_API_ORIGIN || klapApi.pathname !== "/") {
+      fail("sandbox Klap requests must use the official sandbox origin");
+    }
 
-  const returnUrl = parseUrl(returnBaseUrl, "KLAP_RETURN_BASE_URL");
-  const localReturn = returnUrl.protocol === "http:" &&
-    (returnUrl.hostname === "127.0.0.1" || returnUrl.hostname === "localhost");
-  if (returnUrl.protocol !== "https:" && !(hanamiEnv === "local" && localReturn)) {
-    fail("KLAP_RETURN_BASE_URL must be HTTPS outside local development");
-  }
+    const webhook = parseUrl(webhookBaseUrl, "KLAP_WEBHOOK_BASE_URL");
+    if (webhook.protocol !== "https:" || webhook.username || webhook.password) {
+      fail("KLAP_WEBHOOK_BASE_URL must be an HTTPS URL without embedded credentials");
+    }
 
-  const sandboxCheckoutEnabled = env.NEXT_PUBLIC_HANAMI_SANDBOX_CHECKOUT === "true";
-  if (!sandboxCheckoutEnabled) {
-    fail("NEXT_PUBLIC_HANAMI_SANDBOX_CHECKOUT must be true for a sandbox checkout runtime");
+    const returnUrl = parseUrl(returnBaseUrl, "KLAP_RETURN_BASE_URL");
+    const localReturn = returnUrl.protocol === "http:" &&
+      (returnUrl.hostname === "127.0.0.1" || returnUrl.hostname === "localhost");
+    if (returnUrl.protocol !== "https:" && !(hanamiEnv === "local" && localReturn)) {
+      fail("KLAP_RETURN_BASE_URL must be HTTPS outside local development");
+    }
+    required(env.KLAP_API_KEY, "KLAP_API_KEY");
   }
-  required(env.KLAP_API_KEY, "KLAP_API_KEY");
 
   return {
     hanamiEnv,
