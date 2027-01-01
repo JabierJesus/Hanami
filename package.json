@@ -11,6 +11,7 @@
     "test:security": "npm run test:sql",
     "test:auth:browser": "node tests/auth-logout.browser.mjs",
     "test:multibrand:browser": "node tests/multibrand-acceptance.browser.mjs",
+    "test:hosted:multibrand": "node scripts/run-hosted-multibrand-acceptance.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
