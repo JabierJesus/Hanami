@@ -35,6 +35,7 @@ type Customer = {
   phone: string;
   email: string | null;
 };
+type SaleHistoryItem = { id: string; order_number: number; total: number; status: string; payment_method: string; created_at: string; customers?: { name: string } | null };
 
 export default function POSPage() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -85,6 +86,12 @@ export default function POSPage() {
   const [successMessage, setSuccessMessage] =
     useState("");
   const [lastSale, setLastSale] = useState<{ orderNumber: number; total: number } | null>(null);
+  const [transactionKey, setTransactionKey] = useState("");
+  const [transactionState, setTransactionState] = useState<"ready" | "pending" | "reconciliation_required">("ready");
+  const [salesHistory, setSalesHistory] = useState<SaleHistoryItem[]>([]);
+  const [showSalesHistory, setShowSalesHistory] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false);
 
   async function loadProducts() {
     try {
@@ -161,7 +168,20 @@ export default function POSPage() {
   }
 
   useEffect(() => {
+    const storedKey = window.localStorage.getItem("hanami-pos-transaction-key") || crypto.randomUUID();
+    window.localStorage.setItem("hanami-pos-transaction-key", storedKey);
     const timer = window.setTimeout(() => {
+      setTransactionKey(storedKey);
+      const draft = window.localStorage.getItem("hanami-pos-draft");
+      if (draft) {
+        try {
+          const parsed = JSON.parse(draft) as { cart?: CartItem[]; locationId?: string; paymentMethod?: "efectivo" | "tarjeta" | "transferencia" };
+          if (Array.isArray(parsed.cart)) setCart(parsed.cart);
+          if (parsed.locationId) setSelectedLocation(parsed.locationId);
+          if (parsed.paymentMethod) setPaymentMethod(parsed.paymentMethod);
+        } catch { window.localStorage.removeItem("hanami-pos-draft"); }
+      }
+      setDraftRestored(true);
       void loadProducts();
       void loadLocations().catch((error) => {
         console.error(error);
@@ -175,6 +195,10 @@ export default function POSPage() {
 
     return () => window.clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    if (draftRestored) window.localStorage.setItem("hanami-pos-draft", JSON.stringify({ cart, locationId: selectedLocation, paymentMethod }));
+  }, [cart, selectedLocation, paymentMethod, draftRestored]);
 
   const filteredProducts = useMemo(() => {
     let result = products.filter(
@@ -286,6 +310,7 @@ export default function POSPage() {
     setCart([]);
     setCustomer(null);
     setSuccessMessage("");
+    window.localStorage.removeItem("hanami-pos-draft");
   }
 
   async function searchCustomers() {
@@ -391,13 +416,14 @@ export default function POSPage() {
   }
 
   async function chargeSale() {
-    if (cart.length === 0) {
+    if (cart.length === 0 || !transactionKey) {
       setError("El carrito está vacío");
       return;
     }
 
     try {
       setCharging(true);
+      setTransactionState("pending");
       setError("");
       setSuccessMessage("");
 
@@ -414,6 +440,7 @@ export default function POSPage() {
             paymentMethod,
             locationId: selectedLocation,
             customerId: customer?.id || null,
+            idempotencyKey: transactionKey,
           }),
         }
       );
@@ -433,10 +460,17 @@ export default function POSPage() {
         )}`
       );
       setLastSale({ orderNumber: data.orderNumber, total: data.total });
+      window.localStorage.removeItem("hanami-pos-transaction-key");
+      const nextKey = crypto.randomUUID();
+      window.localStorage.setItem("hanami-pos-transaction-key", nextKey);
+      setTransactionKey(nextKey);
+      setTransactionState("ready");
 
       setCart([]);
       setCustomer(null);
+      window.localStorage.removeItem("hanami-pos-draft");
     } catch (err) {
+      setTransactionState(err instanceof TypeError ? "reconciliation_required" : "ready");
       setError(
         err instanceof Error
           ? err.message
@@ -445,6 +479,16 @@ export default function POSPage() {
     } finally {
       setCharging(false);
     }
+  }
+
+  async function loadSalesHistory() {
+    if (!selectedLocation) return;
+    setHistoryLoading(true);
+    try {
+      const response = await fetch(`/api/admin/pos?locationId=${encodeURIComponent(selectedLocation)}`, { cache: "no-store" });
+      if (!response.ok) throw new Error("No se pudo cargar el historial de ventas.");
+      setSalesHistory(await response.json()); setShowSalesHistory(true);
+    } catch (err) { setError(err instanceof Error ? err.message : "No se pudo cargar el historial de ventas."); } finally { setHistoryLoading(false); }
   }
 
   if (loading) {
@@ -510,6 +554,8 @@ export default function POSPage() {
                 : "👤 Sin cliente"}
             </button>
 
+            <button type="button" onClick={loadSalesHistory} disabled={historyLoading || !selectedLocation} className="rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-900 hover:border-gray-500 disabled:opacity-50">{historyLoading ? "Cargando…" : "Ventas del local"}</button>
+
           </div>
         </div>
 
@@ -526,6 +572,14 @@ export default function POSPage() {
             {successMessage}
           </div>
         )}
+
+        {transactionState === "reconciliation_required" && (
+          <div role="alert" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            No pudimos confirmar la respuesta de la venta. Conservamos el carrito y la misma operación; pulsa revisar para consultar su estado sin crear otra venta.
+          </div>
+        )}
+
+        {showSalesHistory && <section className="mb-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm"><div className="flex items-center justify-between"><h2 className="text-lg font-bold text-gray-900">Historial de ventas</h2><button type="button" onClick={() => setShowSalesHistory(false)} className="text-gray-500">Cerrar</button></div><div className="mt-3 max-h-72 divide-y overflow-y-auto">{salesHistory.length ? salesHistory.map(sale => <div key={sale.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"><span className="font-semibold">#{sale.order_number} · {new Date(sale.created_at).toLocaleString("es-CL")}</span><span>{sale.customers?.name || "Sin cliente"} · {sale.payment_method} · ${sale.total.toLocaleString("es-CL")}</span><button type="button" onClick={() => window.print()} className="rounded-lg border border-gray-300 px-2 py-1 font-semibold">Reimprimir</button></div>) : <p className="py-4 text-gray-500">No hay ventas en este local.</p>}</div></section>}
 
         {lastSale && successMessage && (
           <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
@@ -870,7 +924,7 @@ export default function POSPage() {
               >
                 {charging
                   ? "Procesando..."
-                  : `Cobrar $${total.toLocaleString(
+                  : transactionState === "reconciliation_required" ? "Revisar estado" : `Cobrar $${total.toLocaleString(
                       "es-CL"
                     )}`}
               </button>
