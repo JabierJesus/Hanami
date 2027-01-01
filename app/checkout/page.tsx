@@ -18,18 +18,11 @@ type Promotion = {
   code?: string | null;
 };
 
-const locations: Record<string, string> = {
-  "4fab6b19-afd1-4b8d-824a-3dacdfd7e7a3": "Vivo Imperio",
-  "331ce436-a291-4ba1-83a4-851f62c44a28": "Mirador",
-  "10000000-0000-1000-8000-000000000001": "Staging Centro",
-  "10000000-0000-1000-8000-000000000002": "Staging Norte",
-};
-
 export default function Checkout() {
-  const { cart, locationId } = useCart();
+  const { brand, cart, locationId, locations } = useCart();
 
   const locationName =
-    locations[locationId] || "Local seleccionado";
+    locations.find((location) => location.id === locationId)?.name || "Local seleccionado";
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -378,11 +371,7 @@ export default function Checkout() {
             className="inline-flex"
             aria-label="Volver al inicio"
           >
-            <img
-              src="/images/hanami-logo.jpg?v=2"
-              alt="Hanami"
-              className="h-12 w-auto"
-            />
+            {brand.logo ? <img src={brand.logo} alt={brand.displayName} className="h-12 w-auto" /> : <span className="text-lg font-bold">{brand.displayName}</span>}
           </Link>
 
           <div className="py-20 text-center">
@@ -436,11 +425,7 @@ export default function Checkout() {
             className="inline-flex shrink-0 transition-transform hover:scale-[1.02]"
             aria-label="Volver al inicio"
           >
-            <img
-              src="/images/hanami-logo.jpg?v=2"
-              alt="Hanami"
-              className="h-10 w-auto sm:h-12"
-            />
+            {brand.logo ? <img src={brand.logo} alt={brand.displayName} className="h-10 w-auto sm:h-12" /> : <span className="text-lg font-bold">{brand.displayName}</span>}
           </Link>
 
           <div className="flex items-center gap-2 sm:gap-4">
@@ -632,7 +617,7 @@ export default function Checkout() {
 
               <span className="text-sm leading-6 text-[#3A211B]/70">
                 Quiero recibir promociones,
-                novedades y beneficios de Hanami por
+                novedades y beneficios de {brand.displayName} por
                 email.
               </span>
             </label>
@@ -919,7 +904,7 @@ export default function Checkout() {
 
             <p className="mt-3 text-center text-xs leading-5 text-[#3A211B]/40">
               Al confirmar, tu pedido será enviado a
-              Hanami para preparación.
+              {brand.displayName} para preparación.
             </p>
           </div>
         </section>
@@ -928,7 +913,7 @@ export default function Checkout() {
 
         <footer className="py-10 text-center">
           <p className="text-xs text-[#3A211B]/40">
-            Hanami · Hecho con cariño 🌸
+            {brand.displayName} · Hecho con cariño 🌸
           </p>
         </footer>
       </div>

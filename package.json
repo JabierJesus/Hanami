@@ -6,7 +6,7 @@
     "dev": "next dev",
     "dev:staging": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-local-staging.ps1",
     "test": "npm run test:unit",
-    "test:unit": "node --experimental-strip-types lib/cart-state.test.mjs && node --experimental-strip-types lib/checkout-idempotency.test.mjs && node --experimental-strip-types lib/runtime-config.test.mjs && node --experimental-strip-types lib/klap-signature.test.mjs && node --experimental-strip-types lib/klap-webhook-url.test.mjs && node --experimental-strip-types lib/supabase-cookie.test.mjs && node --experimental-strip-types lib/wholesale-inquiry.test.mjs",
+    "test:unit": "node --experimental-strip-types lib/cart-state.test.mjs && node --experimental-strip-types lib/checkout-idempotency.test.mjs && node --experimental-strip-types lib/runtime-config.test.mjs && node --experimental-strip-types lib/klap-signature.test.mjs && node --experimental-strip-types lib/klap-webhook-url.test.mjs && node --experimental-strip-types lib/supabase-cookie.test.mjs && node --experimental-strip-types lib/wholesale-inquiry.test.mjs && node --experimental-strip-types lib/brand-config.test.mjs",
     "test:sql": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-disposable-sql-tests.ps1",
     "test:security": "npm run test:sql",
     "test:auth:browser": "node tests/auth-logout.browser.mjs",

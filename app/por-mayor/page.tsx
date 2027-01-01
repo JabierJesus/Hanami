@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
+import { useCart } from "@/components/CartProvider";
 
 const inquiryTypes = [
   ["cafeteria", "Cafetería"],
@@ -17,6 +18,7 @@ const inputClass = "w-full rounded-xl border border-[#3A211B]/15 bg-white px-4 p
 const labelClass = "mb-2 block text-sm font-semibold text-[#3A211B]";
 
 export default function WholesalePage() {
+  const { brand } = useCart();
   const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -70,11 +72,11 @@ export default function WholesalePage() {
     <main className="min-h-screen bg-[#FFF8F2] px-5 py-8 text-[#2B1A16] sm:px-6">
       <div className="mx-auto max-w-5xl">
         <header className="flex items-center justify-between border-b border-[#3A211B]/10 pb-5">
-          <Link href="/" aria-label="Volver al inicio"><img src="/images/hanami-logo.jpg?v=2" alt="Hanami" className="h-12 w-auto" /></Link>
+          <Link href="/" aria-label="Volver al inicio">{brand.logo ? <img src={brand.logo} alt={brand.displayName} className="h-12 w-auto" /> : <span className="text-lg font-bold">{brand.displayName}</span>}</Link>
           <Link href="/menu" className="rounded-full border border-[#3A211B]/10 bg-white px-4 py-2 text-sm font-semibold">Ver menú →</Link>
         </header>
         <section className="py-14 text-center sm:py-20">
-          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[#C96F8D]">Hanami para tu negocio</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[#C96F8D]">{brand.displayName} para tu negocio</p>
           <h1 className="mx-auto mt-4 max-w-3xl text-4xl font-bold tracking-tight sm:text-6xl">Conversemos sobre tu pedido mayorista</h1>
           <p className="mx-auto mt-6 max-w-2xl text-base leading-7 text-[#3A211B]/65 sm:text-lg">Cuéntanos qué necesitas y nuestro equipo te contactará para revisar disponibilidad, cantidades y fechas.</p>
         </section>
@@ -93,10 +95,10 @@ export default function WholesalePage() {
           <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden"><label htmlFor="website">Website</label><input id="website" name="website" tabIndex={-1} autoComplete="off" /></div>
           {error && <div role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
           {success && <div role="status" className="mt-5 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">Recibimos tu consulta. Te contactaremos pronto.</div>}
-          <p className="mt-6 text-xs leading-5 text-[#3A211B]/55">Al enviar este formulario, autorizas a Hanami a usar estos datos para responder tu consulta mayorista. Revisa nuestra <Link href="/privacidad" className="underline">política de privacidad</Link>.</p>
+          <p className="mt-6 text-xs leading-5 text-[#3A211B]/55">Al enviar este formulario, autorizas a {brand.displayName} a usar estos datos para responder tu consulta mayorista. Revisa nuestra <Link href="/privacidad" className="underline">política de privacidad</Link>.</p>
           <button type="submit" disabled={loading} className="mt-6 w-full rounded-full bg-[#3A211B] px-6 py-3.5 text-sm font-bold text-[#FFF8F2] transition hover:bg-[#513027] disabled:cursor-not-allowed disabled:opacity-50">{loading ? "Enviando..." : "Enviar consulta"}</button>
         </form>
-        <footer className="py-12 text-center text-xs text-[#3A211B]/40">Hanami · Hecho con cariño 🌸</footer>
+        <footer className="py-12 text-center text-xs text-[#3A211B]/40">{brand.displayName} · Hecho con cariño 🌸</footer>
       </div>
     </main>
   );

@@ -5,36 +5,6 @@ import { useEffect, useMemo, useState } from "react";
 import ProductCard from "@/components/ProductCard";
 import { useCart } from "@/components/CartProvider";
 
-const isLocalStaging =
-  process.env.NEXT_PUBLIC_HANAMI_LOCAL_STAGING === "true";
-
-const locations = isLocalStaging
-  ? [
-      {
-        id: "10000000-0000-1000-8000-000000000001",
-        name: "Staging Centro",
-      },
-      {
-        id: "10000000-0000-1000-8000-000000000002",
-        name: "Staging Norte",
-      },
-    ]
-  : [
-      {
-        id: "4fab6b19-afd1-4b8d-824a-3dacdfd7e7a3",
-        name: "Vivo Imperio",
-      },
-      {
-        id: "331ce436-a291-4ba1-83a4-851f62c44a28",
-        name: "Mirador",
-      },
-    ];
-
-const MIRADOR_ID =
-  isLocalStaging
-    ? "10000000-0000-1000-8000-000000000002"
-    : "331ce436-a291-4ba1-83a4-851f62c44a28";
-
 type ApiProduct = {
   id: string;
   name: string;
@@ -50,7 +20,7 @@ type ApiProduct = {
 };
 
 export default function Menu() {
-  const { locationId, setLocationId } = useCart();
+  const { brand, locations, locationId, setLocationId } = useCart();
 
   const [products, setProducts] = useState<ApiProduct[]>([]);
   const [loading, setLoading] = useState(true);
@@ -61,7 +31,7 @@ export default function Menu() {
       (location) => location.id === locationId
     )?.name || "Local seleccionado";
 
-  const isMirador = locationId === MIRADOR_ID;
+  const isMirador = brand.id === "mirador";
 
   useEffect(() => {
     async function loadProducts() {
@@ -201,11 +171,7 @@ export default function Menu() {
             className="inline-flex transition-transform hover:scale-[1.02]"
             aria-label="Volver al inicio"
           >
-            <img
-              src="/images/hanami-logo.jpg?v=2"
-              alt="Hanami"
-              className="h-12 w-auto"
-            />
+            {brand.logo ? <img src={brand.logo} alt={brand.displayName} className="h-12 w-auto" /> : <span className="text-lg font-bold">{brand.displayName}</span>}
           </Link>
 
           <Link
@@ -220,7 +186,7 @@ export default function Menu() {
 
         <div className="pb-8 pt-12 sm:pt-16">
           <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[#C96F8D]">
-            Hanami
+            {brand.displayName}
           </p>
 
           <h1 className="mt-2 text-4xl font-bold tracking-tight sm:text-5xl">
@@ -469,7 +435,7 @@ export default function Menu() {
 
         <footer className="py-12 text-center">
           <p className="text-xs text-[#3A211B]/40">
-            Hanami · Hecho con cariño 🌸
+            {brand.displayName} · Hecho con cariño 🌸
           </p>
         </footer>
       </div>

@@ -22,7 +22,7 @@ export const WHOLESALE_FREQUENCIES = [
   "Semanal",
   "Quincenal",
   "Mensual",
-  "Aún no lo sé",
+  "AÃºn no lo sÃ©",
 ] as const;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -75,15 +75,15 @@ export function validateWholesaleInquiry(input: WholesaleInquiryPayload): Valida
 
   const email = text(input.email, 254)?.toLowerCase();
   if (!email || !EMAIL_PATTERN.test(email)) {
-    return { ok: false, error: "Ingresa un correo electrónico válido." };
+    return { ok: false, error: "Ingresa un correo electrÃ³nico vÃ¡lido." };
   }
 
-  const phone = requiredText(input.phone, "El teléfono o WhatsApp", 30);
+  const phone = requiredText(input.phone, "El telÃ©fono o WhatsApp", 30);
   if (typeof phone !== "string") return phone;
 
   const company = text(input.company, 150) ?? "";
   if (input.company !== undefined && typeof input.company !== "string") {
-    return { ok: false, error: "La empresa no es válida." };
+    return { ok: false, error: "La empresa no es vÃ¡lida." };
   }
 
   if (!isInquiryType(input.inquiryType)) {
@@ -97,7 +97,7 @@ export function validateWholesaleInquiry(input: WholesaleInquiryPayload): Valida
     typeof product === "string" && WHOLESALE_PRODUCTS.includes(product as (typeof WHOLESALE_PRODUCTS)[number]),
   );
   if (products.length !== input.products.length) {
-    return { ok: false, error: "La selección de productos no es válida." };
+    return { ok: false, error: "La selecciÃ³n de productos no es vÃ¡lida." };
   }
 
   const quantity = requiredText(input.quantity, "La cantidad aproximada", 100);
@@ -108,7 +108,7 @@ export function validateWholesaleInquiry(input: WholesaleInquiryPayload): Valida
 
   const estimatedDate = text(input.estimatedDate, 10) ?? "";
   if (estimatedDate && !/^\d{4}-\d{2}-\d{2}$/.test(estimatedDate)) {
-    return { ok: false, error: "La fecha estimada no es válida." };
+    return { ok: false, error: "La fecha estimada no es vÃ¡lida." };
   }
 
   const comuna = requiredText(input.comuna, "La comuna", 100);
@@ -116,7 +116,7 @@ export function validateWholesaleInquiry(input: WholesaleInquiryPayload): Valida
 
   const comments = text(input.comments, 2000) ?? "";
   if (input.comments !== undefined && typeof input.comments !== "string") {
-    return { ok: false, error: "Los comentarios no son válidos." };
+    return { ok: false, error: "Los comentarios no son vÃ¡lidos." };
   }
 
   return {
@@ -156,7 +156,7 @@ function displayDate(value: string): string {
 }
 
 const inquiryTypeLabels: Record<WholesaleInquiry["inquiryType"], string> = {
-  cafeteria: "Cafetería",
+  cafeteria: "CafeterÃ­a",
   restaurante: "Restaurante",
   reventa: "Reventa",
   evento_corporativo: "Evento corporativo",
@@ -164,11 +164,15 @@ const inquiryTypeLabels: Record<WholesaleInquiry["inquiryType"], string> = {
   otro: "Otro",
 };
 
-export function buildWholesaleEmail(inquiry: WholesaleInquiry) {
+export function buildWholesaleEmail(
+  inquiry: WholesaleInquiry,
+  brandLabel = "HANAMI",
+  brandName = "Hanami",
+) {
   const rows = [
     ["Nombre", inquiry.name],
     ["Correo", inquiry.email],
-    ["Teléfono / WhatsApp", inquiry.phone],
+    ["TelÃ©fono / WhatsApp", inquiry.phone],
     ["Empresa", inquiry.company || "No indicada"],
     ["Tipo de consulta", inquiryTypeLabels[inquiry.inquiryType]],
     ["Productos", inquiry.products.join(", ")],
@@ -182,12 +186,12 @@ export function buildWholesaleEmail(inquiry: WholesaleInquiry) {
   ).join("");
   const escapedComments = escapeHtml(inquiry.comments || "Sin comentarios adicionales").replace(/\n/g, "<br />");
   const textRows = rows.map(([label, value]) => `${label}: ${value}`).join("\n");
-  const text = `${textRows}\n\nComentarios:\n${inquiry.comments || "Sin comentarios adicionales"}`;
+  const text = `Marca: ${brandName}\n${textRows}\n\nComentarios:\n${inquiry.comments || "Sin comentarios adicionales"}`;
 
   return {
-    subject: `Nueva consulta mayorista — ${inquiry.name}`,
+    subject: `[${brandLabel}] Nueva solicitud mayorista`,
     replyTo: inquiry.email,
-    html: `<div style="font-family:Arial,sans-serif;color:#2B1A16"><h1>Nueva consulta mayorista</h1><table>${htmlRows}</table><h2>Comentarios</h2><p>${escapedComments}</p></div>`,
+    html: `<div style="font-family:Arial,sans-serif;color:#2B1A16"><h1>[${escapeHtml(brandLabel)}] Nueva solicitud mayorista</h1><p>Marca: ${escapeHtml(brandName)}</p><table>${htmlRows}</table><h2>Comentarios</h2><p>${escapedComments}</p></div>`,
     text,
   };
 }

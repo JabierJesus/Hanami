@@ -29,6 +29,7 @@ declare
     'public.compensate_committed_reservation(uuid, text)'::regprocedure,
     'public.consume_rate_limit(text, text, integer, integer)'::regprocedure,
     'public.create_online_order(jsonb, integer, text, uuid, uuid, text, text, text, text, text, timestamp with time zone)'::regprocedure,
+    'public.create_online_order_for_brand(jsonb, integer, text, uuid, uuid, text, text, text, text, text, text, timestamp with time zone)'::regprocedure,
     'public.create_payment_attempt(uuid, text, timestamp with time zone)'::regprocedure,
     'public.create_pos_order(jsonb, text, uuid, uuid)'::regprocedure,
     'public.create_product_with_inventory(text, text, uuid, integer, text, boolean)'::regprocedure,

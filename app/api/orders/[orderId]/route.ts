@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
 import { consumeRateLimit, limiterUnavailableResponse, rateLimitedResponse } from "@/lib/rate-limit";
+import { resolveBrandFromRequest } from "@/lib/brand-config";
 
 const TRACKING_EXPIRATION_HOURS = 48;
 
@@ -11,6 +12,8 @@ export async function GET(
   }
 ) {
   try {
+    const brandId = resolveBrandFromRequest(request);
+    if (!brandId) return NextResponse.json({ error: "Dominio de tienda no reconocido" }, { status: 421 });
     let limit;
     try {
       limit = await consumeRateLimit(request, "public_order_tracking");
@@ -39,6 +42,7 @@ export async function GET(
         order_time,
         total,
         payment_status,
+        storefront_brand,
         location_id,
         created_at,
         locations (
@@ -53,6 +57,10 @@ export async function GET(
         { error: "Pedido no encontrado" },
         { status: 404 }
       );
+    }
+
+    if (data.storefront_brand && data.storefront_brand !== brandId) {
+      return NextResponse.json({ error: "Pedido no encontrado" }, { status: 404 });
     }
 
     const createdAt = new Date(data.created_at);
@@ -78,6 +86,7 @@ export async function GET(
       order_time: data.order_time,
       total: data.total,
       payment_status: data.payment_status,
+      storefront_brand: data.storefront_brand,
       location_id: data.location_id,
       locations: data.locations,
     });

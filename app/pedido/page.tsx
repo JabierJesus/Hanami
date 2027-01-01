@@ -5,6 +5,7 @@ import { useCart } from "@/components/CartProvider";
 
 export default function Pedido() {
   const {
+    brand,
     cart,
     increaseQuantity,
     decreaseQuantity,
@@ -41,11 +42,7 @@ export default function Pedido() {
             className="inline-flex transition-transform hover:scale-[1.02]"
             aria-label="Volver al inicio"
           >
-            <img
-              src="/images/hanami-logo.jpg?v=2"
-              alt="Hanami"
-              className="h-12 w-auto"
-            />
+            {brand.logo ? <img src={brand.logo} alt={brand.displayName} className="h-12 w-auto" /> : <span className="text-lg font-bold">{brand.displayName}</span>}
           </Link>
 
           <span className="text-xs font-medium uppercase tracking-[0.2em] text-[#3A211B]/40">
@@ -57,7 +54,7 @@ export default function Pedido() {
 
         <div className="pb-8 pt-12 sm:pt-16">
           <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[#C96F8D]">
-            Hanami
+            {brand.displayName}
           </p>
 
           <h1 className="mt-2 text-4xl font-bold tracking-tight sm:text-5xl">
@@ -220,7 +217,7 @@ export default function Pedido() {
 
         <footer className="py-10 text-center">
           <p className="text-xs text-[#3A211B]/40">
-            Hanami · Hecho con cariño 🌸
+            {brand.displayName} · Hecho con cariño 🌸
           </p>
         </footer>
       </div>

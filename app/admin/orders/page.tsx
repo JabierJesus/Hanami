@@ -25,6 +25,7 @@ type Order = {
   payment_method: string;
   payment_status: string;
   order_channel: "online" | "pos";
+  storefront_brand: "hanami" | "mirador" | null;
   total: number;
   status: string;
   created_at: string;
@@ -44,6 +45,7 @@ export default function AdminOrders() {
   const [error, setError] = useState("");
 
   const [locationId, setLocationId] = useState("");
+  const [storefrontBrand, setStorefrontBrand] = useState("");
 
   const [newOrderNumber, setNewOrderNumber] =
     useState<number | null>(null);
@@ -529,7 +531,11 @@ export default function AdminOrders() {
 
   const filteredOrders = orders.filter(
     (order) =>
-      !locationId || order.location_id === locationId
+      (!locationId || order.location_id === locationId) &&
+      (!storefrontBrand ||
+        (storefrontBrand === "pos"
+          ? order.order_channel === "pos"
+          : order.storefront_brand === storefrontBrand))
   );
 
   if (loading) {
@@ -630,6 +636,16 @@ export default function AdminOrders() {
                   {location.name}
                 </option>
               ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm font-medium text-zinc-400">Origen</label>
+            <select value={storefrontBrand} onChange={(event) => setStorefrontBrand(event.target.value)} className="rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 font-medium text-white outline-none">
+              <option value="">Todos</option>
+              <option value="hanami">Hanami</option>
+              <option value="mirador">Mirador</option>
+              <option value="pos">POS</option>
             </select>
           </div>
         </div>

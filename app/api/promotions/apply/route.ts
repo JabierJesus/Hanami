@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
 import { consumeRateLimit, limiterUnavailableResponse, rateLimitedResponse } from "@/lib/rate-limit";
+import { isEligiblePickupLocation, resolveBrandFromRequest } from "@/lib/brand-config";
 
 const MAX_CART_ITEMS = 50;
 const MAX_PROMOTION_CODE_LENGTH = 50;
@@ -10,6 +11,10 @@ const uuidRegex =
 
 export async function POST(request: NextRequest) {
   try {
+    const brandId = resolveBrandFromRequest(request);
+    if (!brandId) {
+      return NextResponse.json({ valid: false, error: "Dominio de tienda no reconocido." }, { status: 421 });
+    }
     let limit;
     try {
       limit = await consumeRateLimit(request, "promotion_apply");
@@ -138,6 +143,35 @@ export async function POST(request: NextRequest) {
           error: "Local inválido.",
         },
         { status: 400 }
+      );
+    }
+
+    if (typeof locationId === "string" && locationId.trim() && !isEligiblePickupLocation(brandId, locationId)) {
+      return NextResponse.json(
+        { valid: false, error: "Local no disponible para esta tienda." },
+        { status: 400 },
+      );
+    }
+
+    const productIds = cart.map((item) =>
+      item && typeof item === "object" && "product" in item &&
+      item.product && typeof item.product === "object" && "id" in item.product &&
+      typeof item.product.id === "string"
+        ? item.product.id
+        : null,
+    );
+    if (productIds.some((id) => !id)) {
+      return NextResponse.json({ valid: false, error: "Producto inválido." }, { status: 400 });
+    }
+    const { data: visibleProducts, error: visibilityError } = await supabaseServer
+      .from("product_brand_visibility")
+      .select("product_id")
+      .eq("brand_id", brandId)
+      .in("product_id", productIds as string[]);
+    if (visibilityError || (visibleProducts?.length ?? 0) !== productIds.length) {
+      return NextResponse.json(
+        { valid: false, error: "Uno o más productos no están disponibles en esta tienda." },
+        { status: 400 },
       );
     }
 

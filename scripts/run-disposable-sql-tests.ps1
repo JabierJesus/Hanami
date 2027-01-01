@@ -57,6 +57,9 @@ create function auth.uid() returns uuid language sql stable as 'select null::uui
   $seedPath = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\seed.sql"
   Get-Content -Raw -LiteralPath $seedPath | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "Synthetic seed failed." }
+  $phase3dMigrationPath = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\migrations\20270101000100_phase3d_multibrand.sql"
+  Get-Content -Raw -LiteralPath $phase3dMigrationPath | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "Phase 3D migration failed." }
   $phase1Path = Join-Path (Split-Path -Parent $PSScriptRoot) "KLAP_PHASE1_STAGING_TESTS.sql"
   Get-Content -Raw -LiteralPath $phase1Path | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "Phase 1 SQL tests failed." }
@@ -71,6 +74,9 @@ create function auth.uid() returns uuid language sql stable as 'select null::uui
     Get-Content -Raw -LiteralPath $path | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "SQL regression failed: $suite" }
   }
+  $phase3dPath = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\tests\phase3d_multibrand.sql"
+  Get-Content -Raw -LiteralPath $phase3dPath | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "Phase 3D SQL regression failed." }
   $closurePath = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\tests\phase2c_operational_closure.sql"
   Get-Content -Raw -LiteralPath $closurePath | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "Phase 2C operational closure tests failed." }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
+import { resolveBrandFromRequest } from "@/lib/brand-config";
 
 type ProductRelation = {
   id: string;
@@ -24,6 +25,11 @@ type ProductRow = {
 
 export async function GET(request: Request) {
   try {
+    const brandId = resolveBrandFromRequest(request);
+    if (!brandId) {
+      return NextResponse.json({ error: "Dominio de tienda no reconocido" }, { status: 421 });
+    }
+
     const { searchParams } = new URL(request.url);
     const locationId = searchParams.get("locationId");
 
@@ -65,6 +71,22 @@ export async function GET(request: Request) {
       );
     }
 
+    const { data: visibility, error: visibilityError } = await supabaseServer
+      .from("product_brand_visibility")
+      .select("product_id")
+      .eq("brand_id", brandId);
+
+    if (visibilityError) {
+      console.error("ERROR CARGANDO VISIBILIDAD DE MARCA:", visibilityError);
+      return NextResponse.json(
+        { error: "La configuración de la tienda no está disponible" },
+        { status: 503 },
+      );
+    }
+
+    const visibleProductIds = (visibility ?? []).map((row) => row.product_id);
+    if (visibleProductIds.length === 0) return NextResponse.json([]);
+
     const { data, error } = await supabaseServer
       .from("inventory")
       .select(`
@@ -87,7 +109,8 @@ export async function GET(request: Request) {
         )
       `)
       .eq("location_id", locationId)
-      .eq("active", true);
+      .eq("active", true)
+      .in("product_id", visibleProductIds);
 
     if (error) {
       console.error(

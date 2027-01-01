@@ -8,6 +8,7 @@ import {
 } from "react";
 import { Product } from "@/data/products";
 import { clearCartState } from "@/lib/cart-state";
+import { getBrandConfig, getBrandLocations, type BrandId, type BrandLocation } from "@/lib/brand-config";
 
 type ProductWithStock = Product & {
   stock?: number;
@@ -20,6 +21,8 @@ type CartItem = {
 };
 
 type CartContextType = {
+  brand: ReturnType<typeof getBrandConfig>;
+  locations: readonly BrandLocation[];
   cart: CartItem[];
   locationId: string;
   setLocationId: (locationId: string) => void;
@@ -42,25 +45,22 @@ type CartContextType = {
   clearCart: () => void;
 };
 
-const DEFAULT_LOCATION_ID =
-  process.env.NEXT_PUBLIC_HANAMI_LOCAL_STAGING === "true"
-    ? "10000000-0000-1000-8000-000000000001"
-    : "4fab6b19-afd1-4b8d-824a-3dacdfd7e7a3";
-
 const CartContext =
   createContext<CartContextType | null>(null);
 
 export function CartProvider({
   children,
+  brandId,
 }: {
   children: React.ReactNode;
+  brandId: BrandId;
 }) {
+  const brand = getBrandConfig(brandId);
+  const locations = getBrandLocations(brandId);
   const [cart, setCart] = useState<CartItem[]>([]);
 
   const [locationId, setLocationIdState] =
-    useState(
-      DEFAULT_LOCATION_ID
-    );
+    useState(locations[0]?.id || "");
 
   const setLocationId = (newLocationId: string) => {
     if (newLocationId === locationId) {
@@ -79,6 +79,7 @@ export function CartProvider({
       setCart([]);
     }
 
+    if (!locations.some((location) => location.id === newLocationId)) return;
     setLocationIdState(newLocationId);
   };
 
@@ -216,6 +217,8 @@ export function CartProvider({
   return (
     <CartContext.Provider
       value={{
+        brand,
+        locations,
         cart,
         locationId,
         setLocationId,

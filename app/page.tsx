@@ -7,12 +7,16 @@ import PromoCarousel from "@/components/PromoCarousel";
 
 export default function Home() {
   const router = useRouter();
-  const { setLocationId } = useCart();
+  const { brand, locations, setLocationId } = useCart();
 
   const selectLocation = (locationId: string) => {
     setLocationId(locationId);
     router.push("/menu");
   };
+
+  if (brand.id === "mirador") {
+    return <MiradorHome locations={locations} onSelectLocation={selectLocation} />;
+  }
 
   return (
     <main className="min-h-screen bg-[#FFF8F2] text-[#2B1A16]">
@@ -100,7 +104,7 @@ export default function Home() {
             <div className="mx-auto mt-10 grid max-w-5xl gap-4 sm:mt-14 md:grid-cols-2">
               <button
                 onClick={() =>
-                  selectLocation("4fab6b19-afd1-4b8d-824a-3dacdfd7e7a3")
+                  selectLocation(locations[0].id)
                 }
                 className="group rounded-3xl border border-[#3A211B]/10 bg-white p-6 text-left shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#E8A0B8] hover:shadow-xl sm:p-7"
               >
@@ -131,7 +135,7 @@ export default function Home() {
 
               <button
                 onClick={() =>
-                  selectLocation("331ce436-a291-4ba1-83a4-851f62c44a28")
+                  selectLocation(locations[1].id)
                 }
                 className="group rounded-3xl border border-[#3A211B]/10 bg-[#3A211B] p-6 text-left text-[#FFF8F2] shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl sm:p-7"
               >
@@ -236,6 +240,45 @@ export default function Home() {
           </div>
         </div>
       </section>
+    </main>
+  );
+}
+
+function MiradorHome({
+  locations,
+  onSelectLocation,
+}: {
+  locations: readonly { id: string; name: string }[];
+  onSelectLocation: (locationId: string) => void;
+}) {
+  return (
+    <main className="min-h-screen bg-[#FFF9EE] px-5 py-6 text-[#2B2118] sm:px-10">
+      <div className="mx-auto max-w-6xl">
+        <header className="flex items-center justify-between border-b border-[#3A211B]/10 pb-5">
+          <Link href="/" className="text-xl font-bold tracking-tight">Mote con Huesillo Mirador</Link>
+          <nav className="flex gap-4 text-sm font-medium">
+            <Link href="/menu">Menú</Link>
+            <Link href="/nosotros">Nosotros</Link>
+            <Link href="/como-llegar">Cómo llegar</Link>
+            <Link href="/por-mayor">Por mayor</Link>
+          </nav>
+        </header>
+        <section className="py-20 text-center sm:py-28">
+          <p className="text-xs font-semibold uppercase tracking-[0.35em] text-[#A66C20]">Mote con huesillo</p>
+          <h1 className="mx-auto mt-4 max-w-3xl text-5xl font-bold tracking-tight sm:text-7xl">Mote con Huesillo Mirador</h1>
+          <p className="mx-auto mt-6 max-w-xl text-lg leading-8 text-[#2B2118]/65">Elige tu local para revisar el menú disponible y preparar tu pedido.</p>
+          <div className="mx-auto mt-10 max-w-md">
+            {locations.map((location) => (
+              <button key={location.id} onClick={() => onSelectLocation(location.id)} className="w-full rounded-full bg-[#3A211B] px-7 py-4 font-semibold text-white transition hover:bg-[#513029]">
+                Ver menú · {location.name}
+              </button>
+            ))}
+          </div>
+        </section>
+        <footer className="border-t border-[#3A211B]/10 py-8 text-center text-sm text-[#2B2118]/50">
+          <nav className="flex flex-wrap justify-center gap-4"><Link href="/pedido">Pedido</Link><Link href="/por-mayor">Por mayor</Link><Link href="https://hanami.cl">Conoce Hanami</Link></nav>
+        </footer>
+      </div>
     </main>
   );
 }

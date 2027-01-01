@@ -7,12 +7,16 @@ import {
   validateWholesaleInquiry,
   type WholesaleInquiryPayload,
 } from "@/lib/wholesale-inquiry";
+import { getBrandConfig, resolveBrandFromRequest } from "@/lib/brand-config";
 
 export const runtime = "nodejs";
 
 const MAX_BODY_LENGTH = 20_000;
 
 export async function POST(request: Request) {
+  const brandId = resolveBrandFromRequest(request);
+  if (!brandId) return NextResponse.json({ error: "Dominio de tienda no reconocido." }, { status: 421 });
+  const brand = getBrandConfig(brandId);
   const limited = await enforceRateLimit(request, "wholesale_inquiry");
   if (limited) return limited;
 
@@ -45,7 +49,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "El formulario no está disponible temporalmente." }, { status: 503 });
   }
 
-  const email = buildWholesaleEmail(validation.value);
+  const email = buildWholesaleEmail(validation.value, brand.shortLabel, brand.displayName);
   try {
     const resend = new Resend(apiKey);
     const result = await resend.emails.send({

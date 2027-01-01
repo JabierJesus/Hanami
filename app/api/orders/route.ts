@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import {
   createKlapOrder,
-  getKlapReturnBaseUrl,
   getKlapWebhookUrl,
   KlapApiError,
 } from "@/lib/klap";
@@ -10,6 +9,7 @@ import { supabaseServer } from "@/lib/supabase-server";
 import { getRuntimeConfig } from "@/lib/runtime-config";
 import { consumeRateLimit, correlationId, limiterUnavailableResponse, rateLimitedResponse } from "@/lib/rate-limit";
 import { structuredError, structuredLog } from "@/lib/observability";
+import { getTrustedOriginForRequest, isEligiblePickupLocation, resolveBrandFromRequest } from "@/lib/brand-config";
 
 const MAX_NAME_LENGTH = 100;
 const MAX_PHONE_LENGTH = 30;
@@ -51,6 +51,10 @@ const allowedOrderTypes = [
 
 export async function POST(request: Request) {
   try {
+    const brandId = resolveBrandFromRequest(request);
+    if (!brandId) {
+      return NextResponse.json({ error: "Dominio de tienda no reconocido" }, { status: 421 });
+    }
     const requestId = correlationId(request);
     let limit;
     try {
@@ -288,6 +292,7 @@ export async function POST(request: Request) {
       cart,
       locationId,
       promotionCode: cleanPromotionCode,
+      storefrontBrand: brandId,
     });
 
     // 1. Verificar que el local exista y esté activo
@@ -309,6 +314,13 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "El local seleccionado no está activo" },
         { status: 400 }
+      );
+    }
+
+    if (!isEligiblePickupLocation(brandId, locationId)) {
+      return NextResponse.json(
+        { error: "El local no está disponible para esta tienda" },
+        { status: 400 },
       );
     }
 
@@ -477,7 +489,7 @@ export async function POST(request: Request) {
     // promociones y total en el servidor.
     const { data, error } =
       await supabaseServer.rpc(
-        "create_online_order",
+        "create_online_order_for_brand",
         {
           p_cart: cart,
           p_total:
@@ -495,8 +507,9 @@ export async function POST(request: Request) {
               : null,
           p_promotion_code:
             cleanPromotionCode,
-            p_idempotency_key: idempotencyKey,
-            p_request_fingerprint: requestFingerprint,
+          p_idempotency_key: idempotencyKey,
+          p_request_fingerprint: requestFingerprint,
+          p_storefront_brand: brandId,
         }
       );
 
@@ -559,8 +572,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const returnBaseUrl = getKlapReturnBaseUrl();
-    const returnUrl = `${returnBaseUrl}/confirmacion?pedido=${encodeURIComponent(orderId)}`;
+    const trustedOrigin = getTrustedOriginForRequest(request, brandId);
+    if (!trustedOrigin) {
+      return NextResponse.json({ error: "Origen de tienda no autorizado" }, { status: 421 });
+    }
+    const returnUrl = `${trustedOrigin}/confirmacion?pedido=${encodeURIComponent(orderId)}`;
     try {
       const klap = await createKlapOrder({
         referenceId: orderId,
