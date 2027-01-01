@@ -60,6 +60,9 @@ create function auth.uid() returns uuid language sql stable as 'select null::uui
   $phase3dMigrationPath = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\migrations\20270101000100_phase3d_multibrand.sql"
   Get-Content -Raw -LiteralPath $phase3dMigrationPath | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "Phase 3D migration failed." }
+  $phase3dLifecycleMigrationPath = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\migrations\20270101000200_payment_late_approval_status_correction.sql"
+  Get-Content -Raw -LiteralPath $phase3dLifecycleMigrationPath | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "Phase 3D lifecycle migration failed." }
   $phase1Path = Join-Path (Split-Path -Parent $PSScriptRoot) "KLAP_PHASE1_STAGING_TESTS.sql"
   Get-Content -Raw -LiteralPath $phase1Path | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "Phase 1 SQL tests failed." }
@@ -77,6 +80,9 @@ create function auth.uid() returns uuid language sql stable as 'select null::uui
   $phase3dPath = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\tests\phase3d_multibrand.sql"
   Get-Content -Raw -LiteralPath $phase3dPath | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "Phase 3D SQL regression failed." }
+  $phase3dLifecycleTestPath = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\tests\phase3d_payment_lifecycle.sql"
+  Get-Content -Raw -LiteralPath $phase3dLifecycleTestPath | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "Phase 3D payment lifecycle regression failed." }
   $closurePath = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\tests\phase2c_operational_closure.sql"
   Get-Content -Raw -LiteralPath $closurePath | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "Phase 2C operational closure tests failed." }
