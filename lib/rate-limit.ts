@@ -9,6 +9,7 @@ export type RateLimitScope =
   | "admin_login"
   | "admin_sensitive"
   | "privacy_request"
+  | "wholesale_inquiry"
   | "webhook_invalid";
 
 type RateLimitOptions = {
@@ -29,6 +30,7 @@ const defaults: Record<RateLimitScope, RateLimitOptions> = {
   admin_login: { limit: 10, windowSeconds: 300, failClosed: true },
   admin_sensitive: { limit: 60, windowSeconds: 60, failClosed: true },
   privacy_request: { limit: 5, windowSeconds: 900, failClosed: true },
+  wholesale_inquiry: { limit: 3, windowSeconds: 900, failClosed: true },
   webhook_invalid: { limit: 30, windowSeconds: 300, failClosed: true },
 };
 

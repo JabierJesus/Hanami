@@ -241,7 +241,7 @@ export default function RecargaPage() {
           </p>
 
           <Link
-            href="/contacto?tipo=mayorista"
+            href="/por-mayor"
             className="mt-7 inline-flex rounded-full bg-[#E8A0B8] px-7 py-3.5 text-sm font-bold text-[#3A211B] transition hover:bg-[#F0B5C8]"
           >
             Consultar por mayor →
