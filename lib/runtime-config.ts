@@ -1,5 +1,5 @@
 export type HanamiEnv = "local" | "staging" | "production";
-export type KlapEnv = "sandbox" | "production";
+export type KlapEnv = "disabled" | "sandbox" | "production";
 export type VercelEnv = "development" | "preview" | "production";
 
 export type RuntimeEnvironment = {
@@ -61,21 +61,21 @@ function withoutTrailingSlash(value: string): string {
 
 export function parseRuntimeConfig(env: RuntimeEnvironment): HanamiRuntimeConfig {
   const hanamiEnv = enumValue(env.HANAMI_ENV, "HANAMI_ENV", ["local", "staging", "production"] as const);
-  const klapEnv = enumValue(env.KLAP_ENV, "KLAP_ENV", ["sandbox", "production"] as const);
+  const klapEnv = enumValue(env.KLAP_ENV, "KLAP_ENV", ["disabled", "sandbox", "production"] as const);
   const vercelEnv = env.VERCEL_ENV
     ? enumValue(env.VERCEL_ENV, "VERCEL_ENV", ["development", "preview", "production"] as const)
     : undefined;
   const supabaseUrl = required(env.NEXT_PUBLIC_SUPABASE_URL, "NEXT_PUBLIC_SUPABASE_URL");
   const sandboxCheckoutEnabled = env.NEXT_PUBLIC_HANAMI_SANDBOX_CHECKOUT === "true";
 
-  if (klapEnv !== "sandbox") {
+  if (klapEnv === "production") {
     fail("Klap production is disabled until explicitly authorized and implemented");
   }
-  if (hanamiEnv === "production") {
-    fail("Klap sandbox is not allowed in HANAMI_ENV=production");
+  if (hanamiEnv === "production" && klapEnv !== "disabled") {
+    fail("HANAMI_ENV=production requires KLAP_ENV=disabled until payment activation is approved");
   }
-  if (vercelEnv === "production") {
-    fail("VERCEL_ENV=production cannot use the staging Klap sandbox policy");
+  if (vercelEnv === "production" && klapEnv !== "disabled") {
+    fail("VERCEL_ENV=production requires KLAP_ENV=disabled until payment activation is approved");
   }
   if (hanamiEnv === "staging" && vercelEnv && vercelEnv !== "preview") {
     fail("HANAMI_ENV=staging requires VERCEL_ENV=preview when VERCEL_ENV is set");
@@ -93,6 +93,9 @@ export function parseRuntimeConfig(env: RuntimeEnvironment): HanamiRuntimeConfig
   }
   if (hanamiEnv === "staging" && (supabase.protocol !== "https:" || isLocalSupabase)) {
     fail("HANAMI_ENV=staging requires a hosted HTTPS Supabase project");
+  }
+  if (sandboxCheckoutEnabled && klapEnv !== "sandbox") {
+    fail("NEXT_PUBLIC_HANAMI_SANDBOX_CHECKOUT=true requires KLAP_ENV=sandbox");
   }
 
   let klapApiBaseUrl: string | undefined;

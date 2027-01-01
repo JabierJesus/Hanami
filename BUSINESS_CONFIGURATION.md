@@ -1,0 +1,90 @@
+# Hanami — Business Configuration Register
+
+This is the single operator-supplied configuration register for the first operational release. It contains no secrets. Values marked `PENDING` must be supplied and approved before the related workflow is enabled.
+
+## Brand identity and public information
+
+| Value | Hanami | Mote con Huesillo Mirador | Configure in |
+| --- | --- | --- | --- |
+| Legal/display business name | `Hanami` (confirm final display/legal name) | `Mote con Huesillo Mirador` (confirm final display/legal name) | `lib/brand-config.ts` |
+| Logo | Existing `/public/images/hanami-logo.jpg`; confirm final asset | `PENDING` | `public/images/`, then `lib/brand-config.ts` |
+| Product photographs | `PENDING` | `PENDING` | `public/` assets and catalog records |
+| Primary/secondary brand colors | Existing Hanami palette; final approval `PENDING` | Temporary palette; final brand guide `PENDING` | `lib/brand-config.ts`, `app/globals.css` |
+| Public domain | `hanami.cl` and optional `www.hanami.cl` | `moteconhuesillomirador.cl` and optional `www` | `lib/brand-config.ts`, Vercel/DNS |
+| Contact email | `PENDING` | `PENDING` | `lib/brand-config.ts` and Resend config |
+| Phone number | `PENDING` | `PENDING` | `lib/brand-config.ts` and location records |
+| Address | `PENDING` | Existing value in code must be confirmed: Vicuña Mackenna Oriente 6.420, local 3, La Florida, Santiago | `lib/brand-config.ts` and location records |
+| Opening hours | `PENDING` | `PENDING` | `lib/brand-config.ts` and location records |
+| Instagram/social links | Existing Hanami Instagram; Mirador `PENDING` | `lib/brand-config.ts` |
+
+Do not publish placeholder addresses, hours, phone numbers, prices, photographs, or email addresses. The current Mirador address is a supplied legacy value and requires operator confirmation before publication.
+
+## Catalog, prices, and inventory
+
+Supply and approve these values in the Supabase catalog; the UI reads the database catalog rather than treating `data/products.ts` as the operational source:
+
+- Product name, description, SKU, category, active visibility, and brand visibility.
+- Final CLP price and tax/business treatment for every product and variation.
+- Product photograph path for every public product.
+- Location-specific starting stock, reserved stock policy, and low-stock thresholds.
+- Pickup eligibility by location and brand.
+- Promotion codes, validity windows, limits, and eligible products/locations.
+
+Initial location records and employee assignments must be created by an administrator through the application or the approved server-side provisioning process. Do not seed real employee credentials in Git or SQL files.
+
+## Locations
+
+| Location | Address | Hours | Phone | Hanami pickup | Mirador pickup | Inventory owner | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Vivo Imperio | `PENDING` | `PENDING` | `PENDING` | `PENDING` | `PENDING` | `PENDING` | `PENDING` |
+| Mirador | Confirm address above | `PENDING` | `PENDING` | `PENDING` | `PENDING` | `PENDING` | `PENDING` |
+
+The location UUIDs currently represented by the application are documented in `lib/brand-config.ts`; operators must verify the production database IDs before assigning inventory or staff.
+
+## Employees and administrator setup
+
+- Initial administrator identity: `PENDING` operator-selected corporate account.
+- Additional administrator identities: `PENDING`.
+- POS employees: `PENDING`, with one or more explicit location assignments each.
+- Deactivation owner and support contact: `PENDING`.
+- Invitation/reset delivery process: Supabase Auth email configuration, `PENDING` verification.
+
+Provision the first administrator through the secure authorized mechanism. Never send passwords through this document, Git, chat, or customer-facing email. Confirm that at least two approved administrators exist before normal operations, while preserving final-administrator protections.
+
+## Loyalty
+
+The loyalty program is disabled by default. If approved, supply:
+
+- Program name: `PENDING`.
+- Qualifying completed purchase rule: `PENDING`.
+- Purchases required for reward: `PENDING`.
+- Reward description and operational redemption terms: `PENDING`.
+- Eligible brands/locations/products: `PENDING`.
+- Cancellation/refund treatment: use the implemented reversal workflow; business policy `PENDING`.
+
+Do not activate a campaign until the qualifying rule and reward are approved.
+
+## Wholesale and Resend
+
+Wholesale email is optional for the first release and remains disabled unless all values are configured:
+
+- `RESEND_API_KEY`: operator secret store only.
+- `WHOLESALE_EMAIL_FROM`: verified sender/domain, `PENDING`.
+- `WHOLESALE_EMAIL_TO`: monitored wholesale inbox, `PENDING`.
+- Reply-to/support mailbox and escalation owner: `PENDING`.
+
+If these values are absent, the wholesale workflow must report configuration failure without exposing provider details; do not invent an email address.
+
+## Domains and runtime configuration
+
+Production values are supplied in Vercel encrypted environment configuration and the approved Supabase project, never committed here:
+
+- `HANAMI_ENV=production`
+- `VERCEL_ENV=production`
+- `KLAP_ENV=disabled`
+- `NEXT_PUBLIC_HANAMI_SANDBOX_CHECKOUT=false`
+- Production `NEXT_PUBLIC_SUPABASE_URL` and publishable key.
+- Production `SUPABASE_SECRET_KEY` in server-only storage.
+- `HANAMI_RATE_LIMITING_ENABLED=true`.
+
+Do not configure Klap keys, Klap URLs, `VERCEL_AUTOMATION_BYPASS_SECRET`, or TUU credentials for this release.

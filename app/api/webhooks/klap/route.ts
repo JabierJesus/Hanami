@@ -4,6 +4,7 @@ import { isValidKlapWebhookSignature } from "@/lib/klap";
 import { supabaseServer } from "@/lib/supabase-server";
 import { correlationId, enforceRateLimit } from "@/lib/rate-limit";
 import { structuredLog } from "@/lib/observability";
+import { getRuntimeConfig } from "@/lib/runtime-config";
 
 export const runtime = "nodejs";
 
@@ -47,6 +48,13 @@ async function recordEvent(eventKey: string, eventType: string, payload: unknown
 
 export async function POST(request: Request) {
   const requestId = correlationId(request);
+  try {
+    if (getRuntimeConfig().klapEnv !== "sandbox") {
+      return jsonError(404);
+    }
+  } catch {
+    return jsonError(503);
+  }
   const route = new URL(request.url).searchParams.get("event") ?? "";
   let payload: ConfirmPayload | RejectPayload | Record<string, unknown>;
   try {
