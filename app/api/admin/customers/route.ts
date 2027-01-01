@@ -19,6 +19,18 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const search =
       searchParams.get("search")?.trim() || "";
+    const customerId = searchParams.get("customerId")?.trim() || "";
+
+    if (customerId) {
+      const { data, error } = await supabaseServer
+        .from("orders")
+        .select("id,order_number,total,status,payment_status,created_at,order_items(product_name,quantity,unit_price)")
+        .eq("customer_id", customerId)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (error) return NextResponse.json({ error: "No se pudo cargar el historial" }, { status: 500 });
+      return NextResponse.json({ orders: data || [] });
+    }
 
     if (!search) {
       return NextResponse.json({
