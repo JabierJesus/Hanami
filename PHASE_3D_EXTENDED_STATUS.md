@@ -24,13 +24,16 @@ included here.
 
 ## Repository and remote state
 
-Current release candidate commit:
+Implementation release candidate commit:
 
 `645bf24089536e4b4a62da6fd00e47d311e8cb25` — `Add multi-brand staging fixtures and lifecycle regression`
 
-The branch and `origin/release/hanami-staging-preview` matched at this commit
-before the documentation changes in this status update. Only this release
-branch is in scope. No master branch operation was performed.
+Current remote branch commit:
+
+`61ffe5cb77ed1e43a20379ce88ed7c8c1ff5fcbb` — documentation and migration-comment update.
+The Preview deployment intentionally remains on the implementation commit
+because this update contains no runtime behavior. Only this release branch is
+in scope. No master branch operation was performed.
 
 ## Hosted migration state
 
