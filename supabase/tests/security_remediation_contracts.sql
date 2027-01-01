@@ -16,7 +16,7 @@ begin
   if not has_function_privilege('service_role','public.create_pos_transaction(uuid,jsonb,text,uuid,uuid,text,text)','execute') then raise exception 'service role cannot execute POS transaction contract'; end if;
   if has_function_privilege('anon','public.update_employee_membership(uuid,uuid,text,boolean,uuid[])','execute') or has_function_privilege('authenticated','public.update_employee_membership(uuid,uuid,text,boolean,uuid[])','execute') then raise exception 'client can execute employee mutation contract'; end if;
   insert into auth.users(id,email) values(admin_id,'security-admin@hanami.test'),(pos_id,'security-pos@hanami.test') on conflict do nothing;
-  insert into public.admin_users(user_id,role,active) values(admin_id,'admin',true),(pos_id,'pos',true) on conflict do update set role=excluded.role,active=true;
+  insert into public.admin_users(user_id,role,active) values(admin_id,'admin',true),(pos_id,'pos',true) on conflict (user_id) do update set role=excluded.role,active=true;
   insert into public.employee_locations(user_id,location_id) values(pos_id,location_id) on conflict do nothing;
   if not public.employee_can_access_location(admin_id, other_location) then raise exception 'admin location access denied'; end if;
   if not public.employee_can_access_location(pos_id, location_id) then raise exception 'assigned POS location denied'; end if;

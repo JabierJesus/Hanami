@@ -147,5 +147,7 @@ begin
   insert into loyalty_events(customer_id, program_id, event_type, qualifying_units, redemption_key) values(p_customer_id, v_program.id, 'redemption', 0, p_idempotency_key);
   return jsonb_build_object('redeemed', true, 'reward', v_program.reward_description);
 end; $$;
+revoke all on function public.accrue_loyalty_for_order(uuid), public.reverse_loyalty_for_order(uuid), public.redeem_loyalty_reward(uuid, text) from public, anon, authenticated;
+grant execute on function public.accrue_loyalty_for_order(uuid), public.reverse_loyalty_for_order(uuid), public.redeem_loyalty_reward(uuid, text) to service_role;
 revoke all on function public.redeem_loyalty_reward(uuid, text) from public, anon, authenticated;
 grant execute on function public.redeem_loyalty_reward(uuid, text) to service_role;

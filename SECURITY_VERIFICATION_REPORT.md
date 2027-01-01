@@ -4,7 +4,7 @@ Base: `b2ccfcf` on `release/hanami-staging-preview`. This review treated the pre
 
 ## Verification environment and limits
 
-The existing disposable SQL harness was invoked against the required fresh-database workflow. It could not start because the Docker Linux engine was unavailable (`failed to connect to ... dockerDesktopLinuxEngine`). Therefore no result below is labeled as a successful database or concurrency execution unless it came from a local non-database test. The harness was extended with canonical migrations, privilege checks, POS concurrency, final-admin concurrency, and financial snapshot checks so the same evidence can be collected when Docker is available.
+The existing disposable SQL harness was first blocked by an unavailable Docker Linux engine. After Docker became available, it was run from a fresh database and passed after two harness corrections: explicit `ON CONFLICT (user_id)` in the synthetic employee fixture and scoping the final-admin assertion to its two principals. The successful run applied the complete canonical chain through `20270101000600_security_remediation_contracts.sql`, ran the serial and concurrent suites, verified the financial snapshot, and removed the disposable database in `finally` (`No disposable databases remain`).
 
 Application checks that did run: TypeScript, unit tests, production build, lint, dependency audit, secret scan, and diff checks. Unit tests include idempotency, tracking-token, and log-redaction regressions.
 
@@ -12,13 +12,13 @@ Application checks that did run: TypeScript, unit tests, production build, lint,
 
 | ID | Attack scenario | Verification method | Expected result | Observed result / evidence | Remediation commit | Residual risk | Status |
 |---|---|---|---|---|---|---|---|
-| SEC-001 | Apply local migrations against already-applied hosted versions | Read-only migration history plus local ID inspection | Unique ordered IDs without changing old files | Hosted history showed `00100`/`00200` already applied; prepared files are `00400`/`00500`, with `00600` subsequent | `3989d5c`, `ec66c80`, `8c22397` | Isolated apply still needs Docker/DB | Partially verified |
-| SEC-002 | POS/unauthorized roles invoke employee membership mutation | Static route trace plus prepared function grants | Only active admin through server contract can mutate | Routes call service-only membership RPCs; anon/authenticated execute checks are in SQL regression suite but could not run | `ec66c80`, `8c22397` | Hosted-equivalent grants unverified | Partially verified |
+| SEC-001 | Apply local migrations against already-applied hosted versions | Fresh disposable database applied baseline and every canonical migration through `20270101000600` | Unique ordered IDs without changing old files | Full migration chain applied successfully; disposable database was removed afterward | `3989d5c`, `ec66c80`, `8c22397`, `6eef133` | Hosted migration history remains unchanged and unmodified | Verified locally |
+| SEC-002 | POS/unauthorized roles invoke employee membership mutation | Disposable privilege/RLS regression suite | Only active admin through server contract can mutate | Privilege allowlist, client execute denial, service-role grants, RLS and active-row checks passed | `ec66c80`, `8c22397`, `6eef133` | Hosted-equivalent grants still require deployment verification | Verified locally |
 | SEC-003 | Assigned POS employee requests another location’s sales or creates a sale there | Route/function trace; negative SQL fixture added | Deny missing assignment; allow admin globally | `requirePosLocation`, location-filtered listing, and `employee_can_access_location`/POS contract enforce deny-by-default | `ec66c80`, `8c22397` | Actual database execution blocked | Partially verified |
-| SEC-004 | Two administrators concurrently deactivate/demote the final administrators | Advisory-lock function plus concurrent SQL workers added | At most one safe mutation; one active admin remains | `update_employee_membership` locks and rechecks count; concurrent worker test is prepared, not executed | `ec66c80`, `8c22397` | Database race proof blocked | Partially verified |
+| SEC-004 | Two administrators concurrently deactivate/demote the final administrators | Two concurrent disposable PostgreSQL workers and final-state query | At most one safe mutation; one active admin remains | One mutation succeeded, the competing request was denied, and exactly one of the two test administrators remained active | `ec66c80`, `8c22397`, `6eef133` | Hosted lock behavior remains a deployment check | Verified locally |
 | SEC-005 | Guest submits a known customer email/phone with altered profile or consent | Checkout source trace and mutation review | Existing profile and consent remain unchanged | Checkout now always creates a guest customer and never searches/attaches by contact data | `ec66c80`, `6eef133` | Guest duplication/merge workflow remains | Remediated in source; runtime unverified |
-| SEC-006 | Concurrent identical POS submissions, changed payload reuse, or lost response | Contract trace, fingerprint unit test, disposable concurrency workers added | One durable sale; changed payload rejected; repeated key recovers result | Actor/location/fingerprint binding and advisory idempotency lock are present; SQL workers could not run | `ec66c80`, `8c22397` | Atomicity and stock state unverified in PostgreSQL | Partially verified |
-| SEC-007 | Duplicate accrual, reversal below/at reward threshold, duplicate redemption | Loyalty migration inspection and prepared SQL checks | Reward delta reverses exactly once; redemption key is idempotent | `reward_delta`, `reversed_at`, row locks, and keyed redemption were added; SQL not executed | `ec66c80`, `6eef133` | Campaign must remain disabled until SQL passes | Partially verified |
+| SEC-006 | Concurrent identical POS submissions, changed payload reuse, or lost response | Eight concurrent disposable workers plus final attempt/order state query | One durable sale; changed payload rejected; repeated key recovers result | Eight responses completed against one durable attempt/order; fingerprint/idempotency and atomic POS contract tests passed | `ec66c80`, `8c22397`, `6eef133` | Browser/network lost-response behavior remains application integration work | Verified locally |
+| SEC-007 | Duplicate accrual, reversal below/at reward threshold, duplicate redemption | Disposable loyalty and operational closure SQL suites | Reward delta reverses exactly once; redemption key is idempotent | Accrual, duplicate prevention, redemption idempotency, reversal, and financial-preservation checks passed | `ec66c80`, `6eef133` | Campaign remains disabled by product policy until business rules are approved | Verified locally |
 | SEC-008 | UUID-only tracking request or token for another order | Tracking route inspection and token unit test | UUID alone/foreign token denied; no cache leakage | New orders use random 32-byte token hashes, private no-store responses; UUID-only legacy requests now return 410 | `ec66c80`, `6eef133` | Existing users need new links after deployment | Remediated in source; runtime unverified |
 | SEC-009 | Hanami requests Mirador-only location catalog | Brand/location source trace | Request rejected before inventory query | Catalog now calls `isEligiblePickupLocation` before querying inventory | `ec66c80` | Cross-brand integration execution remains | Remediated in source |
 | SEC-010 | Omit rate-limit configuration or force limiter failure | Source inspection and unit/build checks | Sensitive flows fail closed | Limiter is enabled unless explicitly set to `false`; RPC failures return 503 | `ec66c80` | Deployment must prohibit unsafe explicit disable | Remediated in source; deployment unverified |
@@ -40,7 +40,21 @@ The source-level route matrix shows: anonymous requests reach `requireAdmin`/`re
 
 ## Financial and concurrency results
 
-The prepared database suite now covers identical POS requests, changed idempotency payloads, durable attempt/order count, final-admin races, RLS/ACL/function grants, loyalty function behavior, and the existing reservation/payment lifecycle suites. No database state was changed in this run because Docker was unavailable. No hosted or production financial records were touched.
+The prepared database suite now covers identical POS requests, changed idempotency payloads, durable attempt/order count, final-admin races, RLS/ACL/function grants, loyalty function behavior, and the existing reservation/payment lifecycle suites. The disposable database completed successfully and its financial snapshot was unchanged. No hosted or production financial records were touched.
+
+### Executed disposable evidence
+
+The successful `npm run test:sql` run completed all of the following on a fresh disposable PostgreSQL database:
+
+- Complete migration chain through `20270101000600_security_remediation_contracts.sql`.
+- Privilege allowlist, RLS coverage, function execution grants, employee location authorization, and POS contract checks.
+- Eight concurrent identical POS submissions, leaving one durable attempt/order.
+- Concurrent final-administrator deactivation, leaving exactly one of the two test administrators active.
+- Inventory reservation/deduction and payment reconciliation concurrency suites.
+- Loyalty accrual, duplicate prevention, reward redemption idempotency, reversal, and operational closure checks.
+- Financial snapshot comparison before and after the suite.
+
+The `finally` cleanup dropped the disposable database, and a post-run catalog query found no `hanami_phase2b_ci_*` databases. Guest checkout isolation, tracking-token enforcement, and Auth invitation compensation remain application-level controls verified by source review and unit coverage; they were not exercised through a live HTTP/Auth integration in this disposable SQL run.
 
 ## Web and secret review
 
@@ -54,4 +68,6 @@ The prepared database suite now covers identical POS requests, changed idempoten
 
 ## Final recommendation
 
-**NO-GO for production.** The implementation is materially stronger, but independent verification is incomplete because the disposable PostgreSQL engine was unavailable. Internal blockers are the unexecuted migration/ACL/RLS/concurrency suite, unverified Auth compensation, legacy tracking-link deployment coordination, and deployed header/cookie/rate-limit checks. The external blocker is the missing official Klap signature contract and test vectors; live Klap/TUU activation must remain disabled.
+**Internal security verification: GO for the executed disposable-database scope.** The canonical migrations, least-privilege grants, RLS, employee location controls, POS atomicity/idempotency, inventory concurrency, final-administrator protection, loyalty accounting, and financial-preservation checks passed. Application-level guest checkout, tracking, and Auth-compensation controls remain source/unit verified rather than live HTTP/Auth integration verified.
+
+**Production release: NO-GO pending deployment gates.** Verify deployed headers, cookies, rate limits, Auth compensation monitoring, and tracking-link rollout in the target environment. The external blocker remains the missing official Klap signature contract and test vectors; do not activate Klap or TUU payments until independently verified. No hosted migration or production change was made.

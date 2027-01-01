@@ -107,8 +107,11 @@ create function auth.uid() returns uuid language sql stable as 'select null::uui
     } -ArgumentList $dbName, $_
   }
   $adminResults = $adminJobs | ForEach-Object { Receive-Job -Job $_ -Wait -AutoRemoveJob }
-  $activeAdminCount = docker exec supabase_db_hanami psql -U postgres -d $dbName -At -v ON_ERROR_STOP=1 -c "select count(*) from public.admin_users where role='admin' and active;"
-  if ($LASTEXITCODE -ne 0 -or $activeAdminCount.Trim() -ne '1') { throw "Final administrator concurrency test failed: $activeAdminCount / $adminResults" }
+  $activeAdminCount = docker exec supabase_db_hanami psql -U postgres -d $dbName -At -v ON_ERROR_STOP=1 -c "select count(*) from public.admin_users where user_id in ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','dddddddd-dddd-4ddd-8ddd-dddddddddddd') and role='admin' and active;"
+  if ($LASTEXITCODE -ne 0 -or $activeAdminCount.Trim() -ne '1') {
+    $adminState = docker exec supabase_db_hanami psql -U postgres -d $dbName -At -v ON_ERROR_STOP=1 -c "select user_id,role,active from public.admin_users order by user_id;"
+    throw "Final administrator concurrency test failed: $activeAdminCount / $adminResults / state=$adminState"
+  }
   foreach ($suite in 'privilege_regression.sql','fulfillment_reservation_regression.sql') {
     $path = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\tests\$suite"
     Get-Content -Raw -LiteralPath $path | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null

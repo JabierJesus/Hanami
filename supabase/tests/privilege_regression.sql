@@ -48,6 +48,14 @@ declare
     'public.schedule_payment_reconciliation_retry(uuid, text, integer, text)'::regprocedure,
     'public.set_payment_provider_reference(uuid, text)'::regprocedure,
     'public.transition_payment_event(text, text, text)'::regprocedure
+    ,'public.employee_can_access_location(uuid, uuid)'::regprocedure
+    ,'public.get_employee_memberships(uuid[])'::regprocedure
+    ,'public.create_employee_membership(uuid, uuid, text, uuid[])'::regprocedure
+    ,'public.update_employee_membership(uuid, uuid, text, boolean, uuid[])'::regprocedure
+    ,'public.create_pos_transaction(uuid, jsonb, text, uuid, uuid, text, text)'::regprocedure
+    ,'public.accrue_loyalty_for_order(uuid)'::regprocedure
+    ,'public.reverse_loyalty_for_order(uuid)'::regprocedure
+    ,'public.redeem_loyalty_reward(uuid, text)'::regprocedure
   ];
 begin
   if current_setting('server_version_num')::int >= 170000 then
