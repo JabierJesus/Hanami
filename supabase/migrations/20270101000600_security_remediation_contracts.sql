@@ -33,7 +33,7 @@ begin
   if exists (select 1 from unnest(v_ids) x(id) left join public.locations l on l.id = x.id where l.id is null or not l.active) then raise exception 'invalid location assignment'; end if;
   insert into public.admin_users(user_id, role, active) values(p_subject_id, p_role, true)
     on conflict (user_id) do update set role = excluded.role, active = true;
-  insert into public.employee_locations(user_id, location_id) select p_subject_id, id from unnest(v_ids) id on conflict do nothing;
+  insert into public.employee_locations(user_id, location_id) select p_subject_id, location_id from unnest(v_ids) as locations(location_id) on conflict do nothing;
   insert into public.employee_audit(actor_id, subject_id, action, detail) values(p_actor_id, p_subject_id, 'created', jsonb_build_object('role', p_role, 'locationCount', cardinality(v_ids)));
   return jsonb_build_object('userId', p_subject_id, 'role', p_role, 'active', true);
 end; $$;
@@ -59,7 +59,7 @@ begin
   update public.admin_users set role = coalesce(p_role, role), active = coalesce(p_active, active) where user_id = p_subject_id;
   if p_location_ids is not null then
     delete from public.employee_locations where user_id = p_subject_id;
-    insert into public.employee_locations(user_id, location_id) select p_subject_id, id from unnest(v_ids) id on conflict do nothing;
+    insert into public.employee_locations(user_id, location_id) select p_subject_id, location_id from unnest(v_ids) as locations(location_id) on conflict do nothing;
   end if;
   insert into public.employee_audit(actor_id, subject_id, action, detail) values(p_actor_id, p_subject_id, 'updated', jsonb_build_object('role', p_role, 'active', p_active, 'locationIds', p_location_ids));
   return jsonb_build_object('success', true);
