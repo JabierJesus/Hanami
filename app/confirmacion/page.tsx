@@ -40,6 +40,7 @@ function ConfirmacionContenido() {
   const { clearCart } = useCart();
 
   const pedido = searchParams.get("pedido");
+  const token = searchParams.get("token");
   const local = searchParams.get("local");
 
   const [order, setOrder] = useState<Order | null>(null);
@@ -54,7 +55,7 @@ function ConfirmacionContenido() {
     async function loadOrder() {
       try {
         const response = await fetch(
-          `/api/orders/${pedido}`,
+          `/api/orders/${pedido}${token ? `?token=${encodeURIComponent(token)}` : ""}`,
           {
             cache: "no-store",
           }
@@ -79,7 +80,7 @@ function ConfirmacionContenido() {
     }
 
     loadOrder();
-  }, [pedido]);
+  }, [pedido, token]);
 
   useEffect(() => {
     if (!pedido || !order) {

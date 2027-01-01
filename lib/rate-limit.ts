@@ -35,7 +35,7 @@ const defaults: Record<RateLimitScope, RateLimitOptions> = {
 };
 
 function enabled() {
-  return process.env.HANAMI_RATE_LIMITING_ENABLED === "true";
+  return process.env.HANAMI_RATE_LIMITING_ENABLED !== "false";
 }
 
 function configured(scope: RateLimitScope): RateLimitOptions {

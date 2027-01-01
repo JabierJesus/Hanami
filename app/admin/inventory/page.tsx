@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { toCsv } from "@/lib/csv";
 
 const adjustmentReasons = [
   "Reposición",
@@ -482,8 +483,7 @@ export default function InventoryPage() {
 
   function exportInventory() {
     const rows = [["producto", "local", "stock", "estado"], ...products.map(product => [product.name, currentLocation?.name || "", product.stock, product.stock === 0 ? "sin stock" : product.stock <= lowStockThreshold ? "bajo" : "disponible"])]
-      .map(row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(",")).join("\n");
-    const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob(["\ufeff" + rows], { type: "text/csv;charset=utf-8" })); link.download = "inventario.csv"; link.click(); URL.revokeObjectURL(link.href);
+    const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob(["\ufeff" + toCsv(rows)], { type: "text/csv;charset=utf-8" })); link.download = "inventario.csv"; link.click(); URL.revokeObjectURL(link.href);
   }
 
   if (loading) {

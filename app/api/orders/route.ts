@@ -10,6 +10,7 @@ import { getRuntimeConfig } from "@/lib/runtime-config";
 import { consumeRateLimit, correlationId, limiterUnavailableResponse, rateLimitedResponse } from "@/lib/rate-limit";
 import { structuredError, structuredLog } from "@/lib/observability";
 import { getTrustedOriginForRequest, isEligiblePickupLocation, resolveBrandFromRequest } from "@/lib/brand-config";
+import { createTrackingToken } from "@/lib/tracking-token";
 
 const MAX_NAME_LENGTH = 100;
 const MAX_PHONE_LENGTH = 30;
@@ -363,55 +364,9 @@ export async function POST(request: Request) {
     const wantsMarketing = marketingConsent === true;
 
     if (existingCustomer) {
-      let marketingConsentAt =
-        existingCustomer.marketing_consent_at || null;
-
-      if (
-        wantsMarketing &&
-        !existingCustomer.marketing_consent
-      ) {
-        marketingConsentAt = new Date().toISOString();
-      }
-
-      if (!wantsMarketing) {
-        marketingConsentAt = null;
-      }
-
-      const {
-        data: updatedCustomer,
-        error: updateCustomerError,
-      } = await supabaseServer
-        .from("customers")
-        .update({
-          name: cleanName,
-          email:
-            cleanEmail ||
-            existingCustomer.email ||
-            null,
-          birthday:
-            typeof birthday === "string" && birthday
-              ? birthday
-              : null,
-          marketing_consent: wantsMarketing,
-          marketing_consent_at: marketingConsentAt,
-        })
-        .eq("id", existingCustomer.id)
-        .select()
-        .single();
-
-      if (updateCustomerError) {
-        console.error(
-          "ERROR ACTUALIZANDO CLIENTE:",
-          updateCustomerError
-        );
-
-        return NextResponse.json(
-          { error: "No se pudo actualizar el cliente" },
-          { status: 500 }
-        );
-      }
-
-      customer = updatedCustomer;
+      // Guest checkout may associate an existing customer with the order, but
+      // it may not overwrite canonical profile or marketing-consent data.
+      customer = existingCustomer;
     } else {
       const marketingConsentAt = wantsMarketing
         ? new Date().toISOString()
@@ -521,9 +476,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json(
         {
-          error:
-            error.message ||
-            "No se pudo crear el pedido",
+          error: "No se pudo crear el pedido",
         },
         { status: 400 }
       );
@@ -535,6 +488,13 @@ export async function POST(request: Request) {
         : null;
     if (!orderId) {
       return NextResponse.json({ error: "No se pudo identificar el pedido creado" }, { status: 500 });
+    }
+
+    const tracking = createTrackingToken();
+    const { error: trackingError } = await supabaseServer.from("orders").update({ tracking_token_hash: tracking.hash }).eq("id", orderId);
+    if (trackingError) {
+      console.error("Tracking token could not be stored", { code: trackingError.code });
+      return NextResponse.json({ error: "No se pudo preparar el seguimiento del pedido" }, { status: 503 });
     }
 
     const { data: payment, error: paymentError } = await supabaseServer.rpc(
@@ -576,7 +536,7 @@ export async function POST(request: Request) {
     if (!trustedOrigin) {
       return NextResponse.json({ error: "Origen de tienda no autorizado" }, { status: 421 });
     }
-    const returnUrl = `${trustedOrigin}/confirmacion?pedido=${encodeURIComponent(orderId)}`;
+    const returnUrl = `${trustedOrigin}/confirmacion?pedido=${encodeURIComponent(orderId)}&token=${encodeURIComponent(tracking.token)}`;
     try {
       const klap = await createKlapOrder({
         referenceId: orderId,
@@ -601,6 +561,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json({
         ...data,
+        trackingToken: tracking.token,
         paymentId: payment.id,
         klapOrderId: klap.order_id,
         redirectUrl: klap.redirect_url,

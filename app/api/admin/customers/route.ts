@@ -15,6 +15,9 @@ export async function GET(request: Request) {
     );
   }
 
+  const limited = await enforceRateLimit(request, "admin_sensitive");
+  if (limited) return limited;
+
   try {
     const { searchParams } = new URL(request.url);
     const search =
@@ -29,7 +32,7 @@ export async function GET(request: Request) {
         .order("created_at", { ascending: false })
         .limit(50);
       if (error) return NextResponse.json({ error: "No se pudo cargar el historial" }, { status: 500 });
-      return NextResponse.json({ orders: data || [] });
+      return NextResponse.json({ orders: data || [] }, { headers: { "Cache-Control": "private, no-store" } });
     }
 
     if (!search) {
@@ -38,14 +41,13 @@ export async function GET(request: Request) {
       });
     }
 
-    const { data, error } = await supabaseServer
-      .from("customers")
-      .select("id, name, phone, email, birthday, marketing_consent")
-      .or(`name.ilike.%${search}%,phone.ilike.%${search}%`)
-      .order("name", {
-        ascending: true,
-      })
-      .limit(20);
+    const pattern = `%${search.slice(0, 100).replaceAll("%", "\\%").replaceAll("_", "\\_")}%`;
+    const [nameMatches, phoneMatches] = await Promise.all([
+      supabaseServer.from("customers").select("id, name, phone, email, birthday, marketing_consent").ilike("name", pattern).limit(20),
+      supabaseServer.from("customers").select("id, name, phone, email, birthday, marketing_consent").ilike("phone", pattern).limit(20),
+    ]);
+    const error = nameMatches.error || phoneMatches.error;
+    const data = [...(nameMatches.data || []), ...(phoneMatches.data || [])].filter((row, index, rows) => rows.findIndex(candidate => candidate.id === row.id) === index).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 20);
 
     if (error) {
       console.error(
@@ -63,7 +65,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       customers: data || [],
-    });
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("Customer GET error:", error);
 

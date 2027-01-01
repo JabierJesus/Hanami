@@ -60,7 +60,16 @@ export async function proxy(request: NextRequest) {
   }
 
   const isAdminRoute =
-    request.nextUrl.pathname.startsWith("/admin");
+    request.nextUrl.pathname.startsWith("/admin") &&
+    !request.nextUrl.pathname.startsWith("/api/");
+
+  const isAdminApi = request.nextUrl.pathname.startsWith("/api/admin/");
+  if (isAdminApi && ["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
+    const origin = request.headers.get("origin");
+    if (!origin || origin !== request.nextUrl.origin) {
+      return NextResponse.json({ error: "Origen no autorizado" }, { status: 403 });
+    }
+  }
 
   const isLoginPage =
     request.nextUrl.pathname === "/admin/login";
@@ -115,5 +124,6 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     "/admin/:path*",
+    "/api/admin/:path*",
   ],
 };

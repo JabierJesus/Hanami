@@ -156,9 +156,7 @@ export async function PATCH(request: Request) {
 
         return NextResponse.json(
           {
-            error:
-              error.message ||
-              "No se pudo cancelar el pedido.",
+            error: "No se pudo cancelar el pedido.",
           },
           { status: 400 }
         );

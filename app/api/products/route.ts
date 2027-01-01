@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
-import { resolveBrandFromRequest } from "@/lib/brand-config";
+import { isEligiblePickupLocation, resolveBrandFromRequest } from "@/lib/brand-config";
 
 type ProductRelation = {
   id: string;
@@ -69,6 +69,10 @@ export async function GET(request: Request) {
         { error: "El local no está activo" },
         { status: 400 }
       );
+    }
+
+    if (!isEligiblePickupLocation(brandId, locationId)) {
+      return NextResponse.json({ error: "El local no está disponible para esta tienda" }, { status: 400 });
     }
 
     const { data: visibility, error: visibilityError } = await supabaseServer

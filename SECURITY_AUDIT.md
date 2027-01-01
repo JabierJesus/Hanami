@@ -238,6 +238,10 @@ The checkout and promotion paths perform server-side UUID, brand, pickup-locatio
 
 No actual credentials were found in tracked files or printed during this audit. The repository tracks `.env.example` but ignores runtime `.env*` files. This is not proof that provider secret stores, Vercel history, CI logs, or old untracked files are clean; those require operator/provider-console review without disclosing values.
 
+## Phase 2 remediation note
+
+Application remediation has begun from commit `3989d5c`. See `SECURITY_REMEDIATION_REPORT.md` for per-finding status, verification evidence, and residual risk. The production decision remains NO-GO.
+
 ## Required next phase
 
 Prioritize authorization contracts and database privilege compatibility, then financial transaction atomicity/reconciliation, customer privacy mutation boundaries, final-admin concurrency, brand/location isolation, and deployed security configuration. The dedicated security remediation phase should address findings; this assessment intentionally does not implement those remediations.

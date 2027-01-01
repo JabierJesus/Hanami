@@ -192,9 +192,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json(
         {
-          error:
-            error.message ||
-            "No se pudo crear el producto",
+          error: "No se pudo crear el producto",
         },
         { status: 500 }
       );

@@ -66,6 +66,11 @@ create function auth.uid() returns uuid language sql stable as 'select null::uui
   $tuuTerminalMigrationPath = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\migrations\20270101000300_tuu_terminal_foundation.sql"
   Get-Content -Raw -LiteralPath $tuuTerminalMigrationPath | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "TUU terminal foundation migration failed." }
+  foreach ($securityMigration in '20270101000400_pos_transaction_attempts.sql','20270101000500_internal_operations.sql','20270101000600_security_remediation_contracts.sql') {
+    $securityMigrationPath = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\migrations\$securityMigration"
+    Get-Content -Raw -LiteralPath $securityMigrationPath | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Security remediation migration failed: $securityMigration" }
+  }
   $phase1Path = Join-Path (Split-Path -Parent $PSScriptRoot) "KLAP_PHASE1_STAGING_TESTS.sql"
   Get-Content -Raw -LiteralPath $phase1Path | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "Phase 1 SQL tests failed." }
@@ -75,6 +80,9 @@ create function auth.uid() returns uuid language sql stable as 'select null::uui
   $securityPath = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\tests\security_regression.sql"
   Get-Content -Raw -LiteralPath $securityPath | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "Security regression tests failed." }
+  $securityRemediationPath = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\tests\security_remediation_contracts.sql"
+  Get-Content -Raw -LiteralPath $securityRemediationPath | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "Security remediation contract tests failed." }
   foreach ($suite in 'privilege_regression.sql','fulfillment_reservation_regression.sql') {
     $path = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\tests\$suite"
     Get-Content -Raw -LiteralPath $path | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null

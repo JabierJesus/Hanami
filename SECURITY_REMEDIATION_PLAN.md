@@ -1,6 +1,8 @@
 # Hanami Security Remediation Plan
 
-This plan follows the Phase 1 audit. It is ordered by business impact and exploitability. It is a plan only; no application findings were remediated during the assessment.
+This plan follows the Phase 1 audit. It is ordered by business impact and exploitability. Implementation status is tracked separately in `SECURITY_REMEDIATION_REPORT.md`.
+
+Phase 2 implementation status is tracked in `SECURITY_REMEDIATION_REPORT.md`; unresolved items remain release blockers.
 
 ## P0 — production blockers
 

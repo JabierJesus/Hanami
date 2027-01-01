@@ -511,9 +511,7 @@ async function savePromotion(
 
       return NextResponse.json(
         {
-          error:
-            error.message ||
-            "No se pudo guardar la promoción.",
+          error: "No se pudo guardar la promoción.",
         },
         { status: 400 }
       );
