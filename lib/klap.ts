@@ -1,5 +1,8 @@
 import { getRuntimeConfig } from "./runtime-config";
 import { isKlapWebhookSignatureValid } from "./klap-signature";
+import { buildKlapWebhookUrl, type KlapWebhookEvent } from "./klap-webhook-url";
+export { buildKlapWebhookUrl } from "./klap-webhook-url";
+export type { KlapWebhookEvent } from "./klap-webhook-url";
 
 type KlapUser = {
   email?: string;
@@ -119,6 +122,19 @@ export function isValidKlapWebhookSignature(
 
 export function getKlapWebhookBaseUrl() {
   return getRuntimeConfig().klapWebhookBaseUrl;
+}
+
+export function getKlapWebhookUrl(event: KlapWebhookEvent) {
+  const config = getRuntimeConfig();
+  if (!config.klapWebhookBaseUrl) {
+    throw new Error("Klap webhook base URL is not configured");
+  }
+
+  const bypass =
+    config.hanamiEnv === "staging" && config.vercelEnv === "preview"
+      ? process.env.VERCEL_AUTOMATION_BYPASS_SECRET
+      : undefined;
+  return buildKlapWebhookUrl(config.klapWebhookBaseUrl, event, bypass);
 }
 
 export function getKlapReturnBaseUrl() {

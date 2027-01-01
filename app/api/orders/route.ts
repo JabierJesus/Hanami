@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import {
   createKlapOrder,
   getKlapReturnBaseUrl,
-  getKlapWebhookBaseUrl,
+  getKlapWebhookUrl,
   KlapApiError,
 } from "@/lib/klap";
 import { supabaseServer } from "@/lib/supabase-server";
@@ -552,7 +552,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const webhookBaseUrl = getKlapWebhookBaseUrl();
     const returnBaseUrl = getKlapReturnBaseUrl();
     const returnUrl = `${returnBaseUrl}/confirmacion?pedido=${encodeURIComponent(orderId)}`;
     try {
@@ -563,9 +562,9 @@ export async function POST(request: Request) {
         user: { email: cleanEmail, country: "CL" },
         returnUrl,
         cancelUrl: returnUrl,
-        webhookValidationUrl: `${webhookBaseUrl}/api/webhooks/klap?event=validation`,
-        webhookConfirmUrl: `${webhookBaseUrl}/api/webhooks/klap?event=confirm`,
-        webhookRejectUrl: `${webhookBaseUrl}/api/webhooks/klap?event=reject`,
+        webhookValidationUrl: getKlapWebhookUrl("validation"),
+        webhookConfirmUrl: getKlapWebhookUrl("confirm"),
+        webhookRejectUrl: getKlapWebhookUrl("reject"),
       });
 
       const { error: referenceError } = await supabaseServer.rpc(

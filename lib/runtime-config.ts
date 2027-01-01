@@ -6,6 +6,7 @@ export type RuntimeEnvironment = {
   HANAMI_ENV?: string;
   KLAP_ENV?: string;
   VERCEL_ENV?: string;
+  VERCEL_AUTOMATION_BYPASS_SECRET?: string;
   NODE_ENV?: string;
   NEXT_PUBLIC_SUPABASE_URL?: string;
   KLAP_API_KEY?: string;
@@ -119,6 +120,15 @@ export function parseRuntimeConfig(env: RuntimeEnvironment): HanamiRuntimeConfig
       fail("KLAP_RETURN_BASE_URL must be HTTPS outside local development");
     }
     required(env.KLAP_API_KEY, "KLAP_API_KEY");
+    if (
+      hanamiEnv === "staging" &&
+      vercelEnv === "preview"
+    ) {
+      required(
+        env.VERCEL_AUTOMATION_BYPASS_SECRET,
+        "VERCEL_AUTOMATION_BYPASS_SECRET",
+      );
+    }
   }
 
   return {
