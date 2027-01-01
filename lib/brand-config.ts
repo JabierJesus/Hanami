@@ -23,6 +23,12 @@ export type BrandConfig = {
     email: string | null;
     phone: string | null;
     address: string | null;
+    hours: string | null;
+  };
+  contactLegacy?: {
+    email: string | null;
+    phone: string | null;
+    address: string | null;
   };
   social: {
     instagram: string | null;
@@ -54,6 +60,7 @@ const brandConfigs: Record<BrandId, BrandConfig> = {
       email: null,
       phone: null,
       address: null,
+      hours: null,
     },
     social: {
       instagram: "https://www.instagram.com/hanami.heladeria/",
@@ -78,10 +85,16 @@ const brandConfigs: Record<BrandId, BrandConfig> = {
     allowedHostnames: ["moteconhuesillomirador.cl", "www.moteconhuesillomirador.cl", "mirador.localhost"],
     previewHostPrefixes: ["mirador-staging-"],
     navigation: ["/", "/menu", "/nosotros", "/como-llegar", "/pedido", "/por-mayor"],
+    contactLegacy: {
+      email: null,
+      phone: null,
+      address: "Vicuña Mackenna Oriente 6.420, local 3, La Florida, Santiago",
+    },
     contact: {
       email: null,
       phone: null,
       address: "Vicuña Mackenna Oriente 6.420, local 3, La Florida, Santiago",
+      hours: null,
     },
     social: {
       instagram: null,
