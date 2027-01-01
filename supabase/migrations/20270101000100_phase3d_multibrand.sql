@@ -1,6 +1,7 @@
 -- Phase 3D: shared catalog visibility and online storefront attribution.
--- Prepare and validate against a disposable database before hosted application.
--- This migration is intentionally not applied by Phase 3D.
+-- Validate against a disposable database before applying to an authorized
+-- environment. The hosted staging ledger records this migration as applied;
+-- the original Hanami project remains out of scope.
 
 begin;
 
