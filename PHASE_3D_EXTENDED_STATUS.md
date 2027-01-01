@@ -15,25 +15,24 @@ included here.
 | Workstream | Classification | Evidence / remaining dependency |
 | --- | --- | --- |
 | 1. Phase 3D multi-brand deployment | **GO — implementation complete, final interactive browser session pending** | Phase 3D migration applied to hosted staging; synthetic catalog loaded idempotently; protected Preview deployed and both brand aliases resolve. Vercel CLI protected route smoke tests passed. A headed browser session still needs a Vercel SSO-authenticated operator context for full UI acceptance. |
-| 2. Payment lifecycle correction | **GO — disposable validation complete, hosted correction pending approval** | Approved reservations, idempotent fulfillment and cancellation behavior were verified in disposable SQL. The late-approval status correction is prepared as an unapplied additive migration. |
+| 2. Payment lifecycle correction | **GO — hosted migration applied and verified** | `20270101000200_payment_late_approval_status_correction.sql` is applied on hosted staging. Rollback-contained hosted lifecycle regression passed. |
 | 3. Wholesale | **GO — implementation complete, Resend configuration pending** | Shared Spanish form and server endpoint include brand labels, validation, honeypot, rate limiting, escaped HTML, plaintext and Reply-To. No real email was sent. See `WHOLESALE_RESEND_SETUP.md`. |
-| 4. Physical payment terminal research | **GO — research complete, merchant/provider decision pending** | Official Chilean documentation was compared. No device was purchased, activated or connected. See `PHYSICAL_PAYMENT_TERMINAL_RESEARCH.md`. |
+| 4. Physical payment terminal research | **GO — TUU research complete, merchant/device configuration pending** | TUU Pro 2 is selected. Official Pago Remoto request/status documentation was reviewed; merchant activation, response schema and device confirmation remain pending. See `TUU_PRO2_INTEGRATION.md`. |
 | 5. Production launch preparation | **GO — runbook complete, domains/DNS/production migration pending** | Domain, environment, backup, migration, operations and rollback checklist is in `PRODUCTION_LAUNCH_RUNBOOK.md`. |
 | 6. UX and reliability | **GO — targeted route smoke passed, full headed UX pass pending** | Hanami and Mirador metadata, storefront routes, catalog retrieval and checkout-disabled behavior passed through the supported protected CLI path. No speculative redesign was made. |
-| 7. Integrated regression | **GO — code and SQL regression suite available, protected browser gate pending** | Unit, TypeScript, lint, build and disposable SQL checks are the release gate. Full browser acceptance must use the protected Preview SSO/automation context; it is not claimed from CLI HTTP evidence alone. |
+| 7. Integrated regression | **GO — implementation complete, protected browser gate pending** | Unit, TypeScript, lint, build, terminal adapter and disposable SQL checks pass. Full browser acceptance requires process-local bypass and synthetic credentials; the reusable command is ready. |
 
 ## Repository and remote state
 
-Implementation release candidate commit:
+Provider-neutral terminal foundation commit:
 
-`645bf24089536e4b4a62da6fd00e47d311e8cb25` — `Add multi-brand staging fixtures and lifecycle regression`
+`9e6b334` — `Prepare provider-neutral TUU terminal foundation`
 
-Current remote branch commit:
+The release branch also contains the prior multi-brand and lifecycle commits:
 
-`61ffe5cb77ed1e43a20379ce88ed7c8c1ff5fcbb` — documentation and migration-comment update.
-The Preview deployment intentionally remains on the implementation commit
-because this update contains no runtime behavior. Only this release branch is
-in scope. No master branch operation was performed.
+`645bf24` — staging fixtures and lifecycle regression; `61ffe5c` — extended
+launch-readiness documentation; `5b096e1` — release-candidate branch state.
+Only this release branch is in scope. No master branch operation was performed.
 
 ## Hosted migration state
 
@@ -50,16 +49,21 @@ hashes before the Phase 3D migration was applied:
 | `20261216000300` | `eb6534100edf480dbc500edaa7b48f58b230eba2` |
 | `20261216000400` | `ecdc671c26d489b2b749198e8277ad246873ba94` |
 
-The only new hosted migration applied in this workstream was:
+The Phase 3D multi-brand migration applied in this workstream was:
 
 `20270101000100_phase3d_multibrand.sql`
 
-The following migration is prepared, tested in a disposable database, and
-**not applied to hosted staging**:
+The following migration is applied to hosted staging and tested in both hosted
+rollback-contained SQL and disposable SQL:
 
 `20270101000200_payment_late_approval_status_correction.sql`
 
-The hosted migration dry-run listed only the authorized Phase 3D migration.
+The terminal foundation migration is prepared, disposable-tested and **not
+applied to hosted staging**:
+
+`20270101000300_tuu_terminal_foundation.sql`
+
+The Phase 3D hosted migration dry-run listed only its authorized migration.
 The Phase 3D migration is additive: it creates `product_brand_visibility`, adds
 `orders.storefront_brand` with a compatibility default, adds its constraint,
 index, trigger and restricted service-role RPC. It does not drop tables, delete
@@ -102,8 +106,8 @@ visibility.
 
 Latest Preview deployment:
 
-- Deployment: `dpl_6xT5RJiUZAApiSJQGYKmYbKCdntA`
-- Deployment URL: `https://hanami-staging-8vkb4typp-javier-22f3.vercel.app`
+- Deployment: `dpl_5CyggJpmXHfpPDLfsmPwqHhV5WdP`
+- Deployment URL: `https://hanami-staging-defj9mzgd-javier-22f3.vercel.app`
 - Stable Hanami alias:
   `https://hanami-staging-javier-22f3.vercel.app`
 - Protected Mirador test alias:
@@ -113,6 +117,7 @@ Latest Preview deployment:
 - Protection: Vercel Authentication enabled.
 - Checkout: `NEXT_PUBLIC_HANAMI_SANDBOX_CHECKOUT=false` verified through
   Vercel Preview environment execution.
+- Source: `9e6b334` provider-neutral terminal foundation.
 
 Direct unauthenticated requests to both aliases returned a Vercel SSO `302`
 redirect. The supported `vercel curl` command supplied the protection bypass
@@ -138,6 +143,45 @@ These HTTP checks do not replace a headed browser test with an authenticated
 Vercel SSO context. They also intentionally did not create orders, payments,
 reservations, inventory movements or emails.
 
+The hosted lifecycle test ran inside a transaction that rolled back all
+synthetic rows. It verified approved reservations are not expired, fulfillment
+commits once, repeated commitment is harmless, approved cancellation does not
+restore stock, and late approval normalizes the synthetic expired order to
+cancelled with released reservation and reconciliation evidence.
+
+## TUU terminal implementation status
+
+The provider-neutral foundation is implemented and disabled by default. It
+enforces local-to-terminal assignment, idempotent initiation, pending/ambiguous
+outcomes, approved-only inventory commitment, duplicate-commit protection and
+explicit failure for unsupported operations. The mock provider is test-only and
+is not imported by staff routes.
+
+`supabase/migrations/20270101000300_tuu_terminal_foundation.sql` is additive,
+passed the disposable privilege regression and remains **unapplied** to hosted
+staging. It must not be applied until TUU confirms the merchant/device,
+response, cancellation and reconciliation contracts.
+
+The active POS still exposes no integrated TUU payment path. Cash and existing
+manual external payment behavior remain unchanged; no terminal request or
+physical payment was sent.
+
+## Final workstream classification
+
+| Workstream | Classification | Current boundary |
+| --- | --- | --- |
+| Payment lifecycle migration | **GO — complete** | `20270101000200` is applied and hosted rollback-contained lifecycle checks passed. |
+| Multi-brand browser acceptance | **GO — implementation complete, external configuration pending** | Protected HTTP smoke passes; headed acceptance requires process-local Vercel bypass and synthetic account variables. |
+| TUU official research | **GO — implementation complete, external configuration pending** | Official request/status endpoints and Pro 2 hardware facts are documented; merchant activation and full response contract remain open. |
+| Provider-independent terminal foundation | **GO — implementation complete, external configuration pending** | Typed state machine, idempotency and mock tests pass; terminal migration is prepared only. |
+| TUU adapter | **NO-GO — verified external contract blocker** | Request builders are verified, but response JSON, callback/polling, cancellation and reconciliation semantics are not sufficiently documented to approve real adapter calls. |
+| POS integrated-payment UX | **GO — implementation complete, external configuration pending** | Safe Spanish states and recovery design are documented; the integrated path remains feature-disabled and inaccessible to staff. |
+| Terminal database preparation | **GO — prepared, not applied** | Additive migration and disposable privilege tests pass; no hosted terminal schema change was made. |
+| Tablet deployment | **GO — recommendation pending TUU confirmation** | Pro 2 hardware facts are documented; tablet purchase and OS choice remain deferred. |
+| Wholesale email readiness | **GO — implementation complete, external configuration pending** | Shared form and safety controls pass; Resend domain/key configuration is still required. |
+| Production launch preparation | **GO — implementation complete, external authorization pending** | Runbook covers domains, backups, migrations, staff, schedulers, monitoring and rollback; production remains untouched. |
+| Final regression/deployment | **GO — code gate complete, browser gate pending** | Unit, TypeScript, ESLint, build, disposable SQL and protected Preview smoke pass; full headed browser acceptance remains gated. |
+
 ## External dependencies and exact operator actions
 
 1. Provide or reuse a Vercel-authenticated browser context for the final headed
@@ -149,10 +193,15 @@ reservations, inventory movements or emails.
 3. Supply a signed Klap merchant contract/API reference for the unresolved
    cancellation and provider-rejection behavior. Keep checkout disabled until
    those contracts are confirmed.
-4. Decide whether to apply the prepared late-approval correction to hosted
-   staging. It is not required for this release candidate and was not applied.
-5. Choose and contract a physical terminal provider before any POS card
-   integration. No provider has been wired into the active POS.
+4. Confirm TUU merchant activation, Pro 2 integration mode, terminal serials,
+   full response schema, cancellation/refund behavior, reconciliation and test
+   mode before enabling any TUU adapter. No provider request is currently sent.
+5. Apply the prepared terminal migration only after the TUU contract and the
+   separate migration approval are complete; it was not applied here.
 6. For production, perform the backup/restore rehearsal, real location mapping,
    staff provisioning, domain/DNS work and explicit migration review described
    in `PRODUCTION_LAUNCH_RUNBOOK.md`.
+7. For browser acceptance, supply these process-local variables to
+   `npm run test:multibrand:browser`: `VERCEL_AUTOMATION_BYPASS_SECRET`,
+   `HANAMI_SYNTHETIC_ADMIN_EMAIL`, `HANAMI_SYNTHETIC_ADMIN_PASSWORD`,
+   `HANAMI_SYNTHETIC_POS_EMAIL` and `HANAMI_SYNTHETIC_POS_PASSWORD`.
