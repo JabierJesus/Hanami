@@ -5,15 +5,18 @@ import {
   Suspense,
   useState,
 } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 
 function AdminLoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
 
+  const requestedRedirect = searchParams.get("redirect");
   const redirectTo =
-    searchParams.get("redirect") || "/admin";
+    requestedRedirect?.startsWith("/") &&
+    !requestedRedirect.startsWith("//")
+      ? requestedRedirect
+      : "/admin";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -55,8 +58,7 @@ function AdminLoginForm() {
           ? redirectTo
           : "/";
 
-    router.replace(destination);
-    router.refresh();
+    window.location.assign(destination);
   }
 
   return (
