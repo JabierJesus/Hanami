@@ -8,10 +8,10 @@ export function structuredLog(event: string, fields: LogFields = {}) {
 }
 
 export function structuredError(event: string, error: unknown, fields: LogFields = {}) {
-  const message = error instanceof Error ? error.message : "unknown error";
+  const errorName = error instanceof Error ? error.name : "UnknownError";
   console.error(JSON.stringify({
     event,
     ...fields,
-    error: message.slice(0, 300),
+    error: errorName,
   }));
 }

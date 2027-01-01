@@ -325,57 +325,17 @@ export async function POST(request: Request) {
       );
     }
 
-    // 2. Buscar o crear cliente
-    let customer;
-
-    let { data: existingCustomer, error: existingCustomerError } =
-      await supabaseServer
-      .from("customers")
-      .select(
-        "id, name, phone, email, birthday, marketing_consent, marketing_consent_at"
-      )
-      .ilike("email", cleanEmail)
-      .maybeSingle();
-
-    if (!existingCustomer && !existingCustomerError && cleanPhone) {
-      const phoneLookup = await supabaseServer
-        .from("customers")
-        .select(
-          "id, name, phone, email, birthday, marketing_consent, marketing_consent_at",
-        )
-        .eq("phone", cleanPhone)
-        .maybeSingle();
-      existingCustomer = phoneLookup.data;
-      existingCustomerError = phoneLookup.error;
-    }
-
-    if (existingCustomerError) {
-      console.error(
-        "ERROR BUSCANDO CLIENTE:",
-        existingCustomerError
-      );
-
-      return NextResponse.json(
-        { error: "No se pudo buscar el cliente" },
-        { status: 500 }
-      );
-    }
-
+    // 2. Always create a guest customer. Anonymous contact knowledge must not
+    // attach orders or loyalty accrual to an existing customer account.
     const wantsMarketing = marketingConsent === true;
-
-    if (existingCustomer) {
-      // Guest checkout may associate an existing customer with the order, but
-      // it may not overwrite canonical profile or marketing-consent data.
-      customer = existingCustomer;
-    } else {
-      const marketingConsentAt = wantsMarketing
+    const marketingConsentAt = wantsMarketing
         ? new Date().toISOString()
         : null;
 
-      const {
-        data: newCustomer,
-        error: customerError,
-      } = await supabaseServer
+    const {
+      data: customer,
+      error: customerError,
+    } = await supabaseServer
         .from("customers")
         .insert({
           name: cleanName,
@@ -397,7 +357,7 @@ export async function POST(request: Request) {
         .select()
         .single();
 
-      if (customerError) {
+    if (customerError) {
         console.error(
           "ERROR CREANDO CLIENTE:",
           customerError
@@ -407,9 +367,6 @@ export async function POST(request: Request) {
           { error: "No se pudo crear el cliente" },
           { status: 500 }
         );
-      }
-
-      customer = newCustomer;
     }
 
     const { data: unresolvedPayments, error: unresolvedPaymentsError } =

@@ -48,6 +48,7 @@ begin
   if p_actor_id = p_subject_id and (p_role is not null or p_active is not null) then raise exception 'self mutation is not allowed'; end if;
   if p_role is not null and p_role not in ('admin', 'pos') then raise exception 'invalid role'; end if;
   if p_role = 'pos' and p_location_ids is not null and cardinality(v_ids) = 0 then raise exception 'pos requires a location'; end if;
+  if p_role = 'pos' and p_location_ids is null and not exists (select 1 from public.employee_locations where user_id = p_subject_id) then raise exception 'pos requires a location'; end if;
   if p_location_ids is not null and exists (select 1 from unnest(v_ids) x(id) left join public.locations l on l.id = x.id where l.id is null or not l.active) then raise exception 'invalid location assignment'; end if;
   perform pg_advisory_xact_lock(hashtextextended('hanami:active-admin-membership', 0));
   select * into v_current from public.admin_users where user_id = p_subject_id for update;

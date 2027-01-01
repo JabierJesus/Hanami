@@ -9,6 +9,15 @@ async function guard(request: Request) {
   return { response: await enforceRateLimit(request, "admin_sensitive"), userId: access.userId };
 }
 
+async function removeInvitedUser(userId: string) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const result = await supabaseServer.auth.admin.deleteUser(userId);
+    if (!result.error) return true;
+    if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 50 * (attempt + 1)));
+  }
+  return false;
+}
+
 export async function GET(request: Request) {
   const { response } = await guard(request);
   if (response) return response;
@@ -37,8 +46,9 @@ export async function POST(request: Request) {
   const id = invited.data.user.id;
   const membership = await supabaseServer.rpc("create_employee_membership", { p_actor_id: actorId, p_subject_id: id, p_role: role, p_location_ids: locationIds });
   if (membership.error) {
-    await supabaseServer.auth.admin.deleteUser(id);
-    return NextResponse.json({ error: "No se pudo asignar el permiso; la cuenta fue retirada" }, { status: 500 });
+    const removed = await removeInvitedUser(id);
+    if (!removed) console.error("Invited Auth user cleanup failed", { userId: id, membershipCode: membership.error.code });
+    return NextResponse.json({ error: removed ? "No se pudo asignar el permiso; la cuenta fue retirada" : "No se pudo completar la invitación; la cuenta requiere revisión" }, { status: 500 });
   }
   return NextResponse.json({ id, email, role }, { status: 201 });
 }

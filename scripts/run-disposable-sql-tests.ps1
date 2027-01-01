@@ -83,6 +83,32 @@ create function auth.uid() returns uuid language sql stable as 'select null::uui
   $securityRemediationPath = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\tests\security_remediation_contracts.sql"
   Get-Content -Raw -LiteralPath $securityRemediationPath | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "Security remediation contract tests failed." }
+  $posConcurrencyPath = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\tests\security_remediation_concurrency.sql"
+  $posJobs = 1..8 | ForEach-Object {
+    Start-Job -ScriptBlock {
+      param($database, $sqlFile)
+      Get-Content -Raw -LiteralPath $sqlFile | docker exec -i supabase_db_hanami psql -U postgres -d $database -At -v ON_ERROR_STOP=1
+    } -ArgumentList $dbName,$posConcurrencyPath
+  }
+  $posResults = $posJobs | ForEach-Object { Receive-Job -Job $_ -Wait -AutoRemoveJob }
+  if (@($posResults | Where-Object { $_ -match 'orderId|recovered|status' }).Count -ne 8) { throw "POS concurrency test did not produce eight responses." }
+  $posState = docker exec supabase_db_hanami psql -U postgres -d $dbName -At -v ON_ERROR_STOP=1 -c "select count(*), count(order_id) from public.pos_transaction_attempts where idempotency_key='security-concurrent-pos-key';"
+  if ($LASTEXITCODE -ne 0 -or $posState -notmatch '^1\|1$') { throw "POS concurrency test did not leave one durable attempt/order: $posState" }
+  $adminSetupPath = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\tests\security_remediation_admin_setup.sql"
+  Get-Content -Raw -LiteralPath $adminSetupPath | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "Administrator concurrency setup failed." }
+  $adminJobs = @(
+    (Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\tests\security_remediation_admin_deactivation_one.sql"),
+    (Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\tests\security_remediation_admin_deactivation_two.sql")
+  ) | ForEach-Object {
+    Start-Job -ScriptBlock {
+      param($database, $sqlFile)
+      Get-Content -Raw -LiteralPath $sqlFile | docker exec -i supabase_db_hanami psql -U postgres -d $database -At -v ON_ERROR_STOP=1 2>&1
+    } -ArgumentList $dbName, $_
+  }
+  $adminResults = $adminJobs | ForEach-Object { Receive-Job -Job $_ -Wait -AutoRemoveJob }
+  $activeAdminCount = docker exec supabase_db_hanami psql -U postgres -d $dbName -At -v ON_ERROR_STOP=1 -c "select count(*) from public.admin_users where role='admin' and active;"
+  if ($LASTEXITCODE -ne 0 -or $activeAdminCount.Trim() -ne '1') { throw "Final administrator concurrency test failed: $activeAdminCount / $adminResults" }
   foreach ($suite in 'privilege_regression.sql','fulfillment_reservation_regression.sql') {
     $path = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\tests\$suite"
     Get-Content -Raw -LiteralPath $path | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
