@@ -19,7 +19,7 @@ export async function GET(request: Request) {
   const { data: memberships, error } = await supabaseServer.from("admin_users").select("user_id,role,active,created_at").in("user_id", ids);
   if (error) return NextResponse.json({ error: "No se pudieron cargar los permisos" }, { status: 500 });
   const { data: assignments } = await supabaseServer.from("employee_locations").select("user_id,location_id").in("user_id", ids);
-  return NextResponse.json(users.data.users.map(user => ({ id: user.id, email: user.email, invitedAt: user.invited_at, lastSignIn: user.last_sign_in_at, membership: memberships?.find(row => row.user_id === user.id) || null, locationIds: (assignments || []).filter(row => row.user_id === user.id).map(row => row.location_id) })));
+  return NextResponse.json(users.data.users.flatMap(user => { const membership = memberships?.find(row => row.user_id === user.id); return membership ? [{ id: user.id, email: user.email, invitedAt: user.invited_at, lastSignIn: user.last_sign_in_at, membership, locationIds: (assignments || []).filter(row => row.user_id === user.id).map(row => row.location_id) }] : []; }));
 }
 
 export async function POST(request: Request) {
