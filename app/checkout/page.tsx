@@ -4,14 +4,29 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCart } from "@/components/CartProvider";
+import {
+  getCheckoutIdempotencyKey,
+  serializeCheckoutFingerprint,
+} from "@/lib/checkout-idempotency";
+
+const ONLINE_CHECKOUT_ENABLED =
+  process.env.NEXT_PUBLIC_HANAMI_SANDBOX_CHECKOUT === "true";
+
+type Promotion = {
+  id: string;
+  name: string;
+  code?: string | null;
+};
 
 const locations: Record<string, string> = {
   "4fab6b19-afd1-4b8d-824a-3dacdfd7e7a3": "Vivo Imperio",
   "331ce436-a291-4ba1-83a4-851f62c44a28": "Mirador",
+  "10000000-0000-1000-8000-000000000001": "Staging Centro",
+  "10000000-0000-1000-8000-000000000002": "Staging Norte",
 };
 
 export default function Checkout() {
-  const { cart, locationId, clearCart } = useCart();
+  const { cart, locationId } = useCart();
 
   const locationName =
     locations[locationId] || "Local seleccionado";
@@ -24,7 +39,7 @@ export default function Checkout() {
     useState(false);
 
   const [paymentMethod, setPaymentMethod] =
-    useState("transferencia");
+    useState("tarjeta");
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -32,7 +47,7 @@ export default function Checkout() {
   const [promoCode, setPromoCode] = useState("");
   const [promoLoading, setPromoLoading] = useState(false);
   const [promoError, setPromoError] = useState("");
-  const [promotion, setPromotion] = useState<any>(null);
+  const [promotion, setPromotion] = useState<Promotion | null>(null);
   const [discount, setDiscount] = useState(0);
 
   const router = useRouter();
@@ -130,13 +145,20 @@ export default function Checkout() {
     }
 
     if (cart.length === 0) {
-      setPromotion(null);
-      setDiscount(0);
-      setPromoError("");
+      const timer = window.setTimeout(() => {
+        setPromotion(null);
+        setDiscount(0);
+        setPromoError("");
+      }, 0);
+      return () => window.clearTimeout(timer);
       return;
     }
 
-    applyPromotion(null);
+    const timer = window.setTimeout(() => {
+      void applyPromotion(null);
+    }, 0);
+
+    return () => window.clearTimeout(timer);
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cart, locationId]);
@@ -147,8 +169,11 @@ export default function Checkout() {
     }
 
     if (cart.length === 0) {
-      setPromotion(null);
-      setDiscount(0);
+      const timer = window.setTimeout(() => {
+        setPromotion(null);
+        setDiscount(0);
+      }, 0);
+      return () => window.clearTimeout(timer);
       return;
     }
 
@@ -164,7 +189,14 @@ export default function Checkout() {
   }, [cart]);
 
   const handleSubmit = async () => {
-    if (!name.trim() || !phone.trim()) {
+    if (!ONLINE_CHECKOUT_ENABLED) {
+      setError(
+        "El checkout online estará disponible cuando Klap esté integrado."
+      );
+      return;
+    }
+
+    if (!name.trim()) {
       setError(
         "Por favor completa tu nombre y teléfono."
       );
@@ -179,7 +211,7 @@ export default function Checkout() {
     }
 
     if (
-      email.trim() &&
+      !email.trim() ||
       !email.includes("@")
     ) {
       setError(
@@ -245,10 +277,25 @@ export default function Checkout() {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
+            "Idempotency-Key": getCheckoutIdempotencyKey(
+              serializeCheckoutFingerprint({
+                name: name.trim(),
+                phone: phone.trim() || null,
+                email: email.trim(),
+                birthday: birthday || null,
+                marketingConsent,
+                orderType: "retiro",
+                orderTime: null,
+                paymentMethod,
+                cart,
+                locationId,
+                promotionCode: finalPromotion?.code || null,
+              }),
+            ),
           },
           body: JSON.stringify({
             name,
-            phone,
+            phone: phone || null,
             email,
             birthday: birthday || null,
             marketingConsent,
@@ -293,7 +340,10 @@ export default function Checkout() {
         );
       }
 
-      clearCart();
+      if (result.redirectUrl) {
+        window.location.assign(result.redirectUrl);
+        return;
+      }
 
       router.push(
         `/confirmacion?pedido=${
@@ -503,7 +553,7 @@ export default function Checkout() {
                 htmlFor="phone"
                 className="mb-2 block text-sm font-semibold"
               >
-                WhatsApp / teléfono *
+                WhatsApp / teléfono (opcional)
               </label>
 
               <input
@@ -524,10 +574,7 @@ export default function Checkout() {
                 htmlFor="email"
                 className="mb-2 block text-sm font-semibold"
               >
-                Email{" "}
-                <span className="font-normal text-[#3A211B]/40">
-                  (opcional)
-                </span>
+                Email *
               </label>
 
               <input
@@ -675,10 +722,11 @@ export default function Checkout() {
             <button
               type="button"
               onClick={() =>
-                setPaymentMethod(
-                  "transferencia"
+                setError(
+                  "Las transferencias no están disponibles en el checkout online."
                 )
               }
+              disabled
               className={`rounded-3xl border p-5 text-left transition ${
                 paymentMethod ===
                 "transferencia"
@@ -700,7 +748,7 @@ export default function Checkout() {
               </div>
 
               <p className="mt-4 font-bold">
-                Transferencia
+                Transferencia no disponible
               </p>
 
               <p className="mt-1 text-sm leading-5 text-[#3A211B]/50">
@@ -854,13 +902,20 @@ export default function Checkout() {
             <button
               type="button"
               onClick={handleSubmit}
-              disabled={loading}
+              disabled={loading || !ONLINE_CHECKOUT_ENABLED}
               className="w-full rounded-full bg-[#3A211B] px-6 py-4 text-lg font-bold text-[#FFF8F2] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#513029] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading
                 ? "Procesando pedido..."
                 : "Confirmar pedido →"}
             </button>
+
+            {!ONLINE_CHECKOUT_ENABLED && (
+              <p className="mt-3 text-center text-xs leading-5 text-amber-800">
+                El pago online con Klap estará disponible próximamente. El
+                carrito se conservará hasta verificar el pago.
+              </p>
+            )}
 
             <p className="mt-3 text-center text-xs leading-5 text-[#3A211B]/40">
               Al confirmar, tu pedido será enviado a

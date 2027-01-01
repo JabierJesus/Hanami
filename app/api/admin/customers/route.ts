@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requireAdmin, requirePos } from "@/lib/admin-auth";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export async function GET(request: Request) {
-  const { authorized } = await requireAdmin();
+  const { authorized } = await requirePos();
 
   if (!authorized) {
     return NextResponse.json(
@@ -74,6 +75,8 @@ export async function POST(request: Request) {
       { status: 401 }
     );
   }
+  const limited = await enforceRateLimit(request, "admin_sensitive");
+  if (limited) return limited;
 
   try {
     const body = await request.json();
@@ -94,19 +97,16 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!phone?.trim()) {
+    const cleanName = name.trim();
+    const cleanPhone = phone?.trim() || null;
+    const cleanEmail = email?.trim() || "";
+
+    if (!cleanEmail) {
       return NextResponse.json(
-        {
-          error:
-            "El telefono del cliente es obligatorio",
-        },
-        { status: 400 }
+        { error: "El email del cliente es obligatorio" },
+        { status: 400 },
       );
     }
-
-    const cleanName = name.trim();
-    const cleanPhone = phone.trim();
-    const cleanEmail = email?.trim() || null;
 
     const {
       data: existingCustomer,
@@ -114,7 +114,7 @@ export async function POST(request: Request) {
     } = await supabaseServer
       .from("customers")
       .select("id, name, phone, email")
-      .eq("phone", cleanPhone)
+      .ilike("email", cleanEmail)
       .maybeSingle();
 
     if (searchError) {
@@ -135,7 +135,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Ya existe un cliente con ese telefono",
+            "Ya existe un cliente con ese email",
           customer: existingCustomer,
         },
         { status: 409 }

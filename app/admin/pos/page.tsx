@@ -36,24 +36,12 @@ type Customer = {
   email: string | null;
 };
 
-const locations: Location[] = [
-  {
-    id: "4fab6b19-afd1-4b8d-824a-3dacdfd7e7a3",
-    name: "Vivo Imperio",
-  },
-  {
-    id: "331ce436-a291-4ba1-83a4-851f62c44a28",
-    name: "Mirador",
-  },
-];
-
 export default function POSPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [locations, setLocations] = useState<Location[]>([]);
 
-  const [selectedLocation, setSelectedLocation] = useState(
-    locations[0].id
-  );
+  const [selectedLocation, setSelectedLocation] = useState("");
 
   const [selectedCategory, setSelectedCategory] =
     useState<string>("all");
@@ -61,7 +49,7 @@ export default function POSPage() {
   const [cart, setCart] = useState<CartItem[]>([]);
 
   const [paymentMethod, setPaymentMethod] =
-    useState<"efectivo" | "transferencia">("efectivo");
+    useState<"efectivo" | "tarjeta" | "transferencia">("efectivo");
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -95,10 +83,6 @@ export default function POSPage() {
 
   const [successMessage, setSuccessMessage] =
     useState("");
-
-  useEffect(() => {
-    loadProducts();
-  }, []);
 
   async function loadProducts() {
     try {
@@ -154,6 +138,41 @@ export default function POSPage() {
       setLoading(false);
     }
   }
+
+  async function loadLocations() {
+    const response = await fetch("/api/admin/locations", {
+      cache: "no-store",
+    });
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "No se pudieron cargar los locales");
+    }
+
+    const availableLocations: Location[] = Array.isArray(data) ? data : [];
+    setLocations(availableLocations);
+    setSelectedLocation((currentLocationId) =>
+      availableLocations.some((location) => location.id === currentLocationId)
+        ? currentLocationId
+        : availableLocations[0]?.id || ""
+    );
+  }
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadProducts();
+      void loadLocations().catch((error) => {
+        console.error(error);
+        setError(
+          error instanceof Error
+            ? error.message
+            : "No se pudieron cargar los locales"
+        );
+      });
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const filteredProducts = useMemo(() => {
     let result = products.filter(
@@ -769,7 +788,7 @@ export default function POSPage() {
                 </span>
               </div>
 
-              <div className="mb-4 grid grid-cols-2 gap-2">
+              <div className="mb-4 grid grid-cols-3 gap-2">
 
                 <button
                   type="button"
@@ -784,6 +803,18 @@ export default function POSPage() {
                   }`}
                 >
                   💵 Efectivo
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod("tarjeta")}
+                  className={`rounded-xl border px-3 py-3 text-sm font-semibold ${
+                    paymentMethod === "tarjeta"
+                      ? "border-black bg-black text-white"
+                      : "border-gray-200 bg-white text-gray-700 hover:border-gray-400"
+                  }`}
+                >
+                  💳 Tarjeta
                 </button>
 
                 <button

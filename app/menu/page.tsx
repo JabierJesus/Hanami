@@ -5,19 +5,35 @@ import { useEffect, useMemo, useState } from "react";
 import ProductCard from "@/components/ProductCard";
 import { useCart } from "@/components/CartProvider";
 
-const locations = [
-  {
-    id: "4fab6b19-afd1-4b8d-824a-3dacdfd7e7a3",
-    name: "Vivo Imperio",
-  },
-  {
-    id: "331ce436-a291-4ba1-83a4-851f62c44a28",
-    name: "Mirador",
-  },
-];
+const isLocalStaging =
+  process.env.NEXT_PUBLIC_HANAMI_LOCAL_STAGING === "true";
+
+const locations = isLocalStaging
+  ? [
+      {
+        id: "10000000-0000-1000-8000-000000000001",
+        name: "Staging Centro",
+      },
+      {
+        id: "10000000-0000-1000-8000-000000000002",
+        name: "Staging Norte",
+      },
+    ]
+  : [
+      {
+        id: "4fab6b19-afd1-4b8d-824a-3dacdfd7e7a3",
+        name: "Vivo Imperio",
+      },
+      {
+        id: "331ce436-a291-4ba1-83a4-851f62c44a28",
+        name: "Mirador",
+      },
+    ];
 
 const MIRADOR_ID =
-  "331ce436-a291-4ba1-83a4-851f62c44a28";
+  isLocalStaging
+    ? "10000000-0000-1000-8000-000000000002"
+    : "331ce436-a291-4ba1-83a4-851f62c44a28";
 
 type ApiProduct = {
   id: string;

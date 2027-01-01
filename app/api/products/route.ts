@@ -1,6 +1,27 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
 
+type ProductRelation = {
+  id: string;
+  name: string;
+  category_id: string;
+  price: number;
+  image: string | null;
+  active: boolean;
+  categories?: {
+    id: string;
+    name: string;
+    display_order: number;
+    active: boolean;
+  }[];
+};
+
+type ProductRow = {
+  product_id: string;
+  stock: number;
+  products?: ProductRelation | ProductRelation[] | null;
+};
+
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -81,7 +102,7 @@ export async function GET(request: Request) {
     }
 
     const products = (data || [])
-      .map((item: any) => {
+      .map((item: ProductRow) => {
         const product = Array.isArray(item.products)
           ? item.products[0]
           : item.products;

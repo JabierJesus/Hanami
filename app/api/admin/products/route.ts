@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requireAdmin, requirePos } from "@/lib/admin-auth";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 const productSelect = `
   id,
@@ -19,7 +20,7 @@ const productSelect = `
 `;
 
 export async function GET() {
-  const { authorized } = await requireAdmin();
+  const { authorized } = await requirePos();
 
   if (!authorized) {
     return NextResponse.json(
@@ -79,6 +80,8 @@ export async function POST(request: Request) {
       { status: 401 }
     );
   }
+  const limited = await enforceRateLimit(request, "admin_sensitive");
+  if (limited) return limited;
 
   try {
     const body = await request.json();
@@ -226,6 +229,8 @@ export async function PATCH(request: Request) {
       { status: 401 }
     );
   }
+  const limited = await enforceRateLimit(request, "admin_sensitive");
+  if (limited) return limited;
 
   try {
     const body = await request.json();

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
+import { consumeRateLimit, limiterUnavailableResponse, rateLimitedResponse } from "@/lib/rate-limit";
 
 const MAX_CART_ITEMS = 50;
 const MAX_PROMOTION_CODE_LENGTH = 50;
@@ -9,6 +10,13 @@ const uuidRegex =
 
 export async function POST(request: NextRequest) {
   try {
+    let limit;
+    try {
+      limit = await consumeRateLimit(request, "promotion_apply");
+    } catch {
+      return limiterUnavailableResponse();
+    }
+    if (limit && !limit.allowed) return rateLimitedResponse(limit);
     let body: unknown;
 
     try {

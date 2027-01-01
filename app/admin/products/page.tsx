@@ -103,7 +103,11 @@ export default function ProductsPage() {
   };
 
   useEffect(() => {
-    loadData();
+    const timer = window.setTimeout(() => {
+      void loadData();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, []);
 
   const filteredProducts = useMemo(() => {

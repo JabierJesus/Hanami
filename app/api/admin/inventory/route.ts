@@ -1,6 +1,20 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
 import { requireAdmin } from "@/lib/admin-auth";
+import { enforceRateLimit } from "@/lib/rate-limit";
+
+type InventoryRow = {
+  product_id: string;
+  stock: number;
+  active: boolean;
+  products?: {
+    name?: string;
+    category_id?: string;
+    price?: number;
+    image?: string | null;
+    category?: { name?: string } | null;
+  } | null;
+};
 
 export async function GET(request: Request) {
   const { authorized } = await requireAdmin();
@@ -57,7 +71,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const inventory = (data || []).map((item: any) => ({
+    const inventory = (data as InventoryRow[] | null || []).map((item) => ({
       id: item.product_id,
       name: item.products?.name,
       category_id: item.products?.category_id,
@@ -88,6 +102,9 @@ export async function PATCH(request: Request) {
       { status: 401 }
     );
   }
+
+  const limited = await enforceRateLimit(request, "admin_sensitive");
+  if (limited) return limited;
 
   try {
     const body = await request.json();

@@ -1,19 +1,24 @@
-﻿import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/server";
+import {
+  authorizeWithClient,
+  type AdminRole,
+} from "@/lib/admin-role";
 
-export async function requireAdmin() {
+export type { AdminRole } from "@/lib/admin-role";
+export { authorizeWithClient } from "@/lib/admin-role";
+
+export async function requireRole(
+  allowedRoles: readonly AdminRole[]
+) {
   const supabase = await createClient();
 
-  const { data, error } = await supabase.auth.getClaims();
+  return authorizeWithClient(supabase, allowedRoles);
+}
 
-  if (error || !data?.claims) {
-    return {
-      supabase,
-      authorized: false,
-    };
-  }
+export async function requireAdmin() {
+  return requireRole(["admin"]);
+}
 
-  return {
-    supabase,
-    authorized: true,
-  };
+export async function requirePos() {
+  return requireRole(["admin", "pos"]);
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
 import { requireAdmin } from "@/lib/admin-auth";
+import { consumeRateLimit, limiterUnavailableResponse, rateLimitedResponse } from "@/lib/rate-limit";
 
 const validStatuses = [
   "pending",
@@ -26,6 +27,13 @@ export async function PATCH(request: Request) {
       { error: "No autorizado" },
       { status: 401 }
     );
+  }
+
+  try {
+    const limit = await consumeRateLimit(request, "admin_sensitive");
+    if (limit && !limit.allowed) return rateLimitedResponse(limit);
+  } catch {
+    return limiterUnavailableResponse();
   }
 
   try {
@@ -65,7 +73,7 @@ export async function PATCH(request: Request) {
       error: orderError,
     } = await supabaseServer
       .from("orders")
-      .select("id, status")
+      .select("id, status, order_channel, payment_status")
       .eq("id", orderId)
       .single();
 
@@ -96,6 +104,20 @@ export async function PATCH(request: Request) {
         success: true,
         status,
       });
+    }
+
+    if (
+      order.order_channel === "online" &&
+      ["preparing", "ready", "completed"].includes(status) &&
+      !["approved", "not_required"].includes(order.payment_status)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "El pedido online no puede entrar en preparación antes de aprobar el pago.",
+        },
+        { status: 409 }
+      );
     }
 
     const allowedNextStatuses =

@@ -4,14 +4,20 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:staging": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-local-staging.ps1",
+    "test": "npm run test:unit",
+    "test:unit": "node --experimental-strip-types lib/cart-state.test.mjs && node --experimental-strip-types lib/checkout-idempotency.test.mjs && node --experimental-strip-types lib/runtime-config.test.mjs && node --experimental-strip-types lib/klap-signature.test.mjs",
+    "test:sql": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-disposable-sql-tests.ps1",
+    "test:security": "npm run test:sql",
+    "test:auth:browser": "node tests/auth-logout.browser.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
-    "@supabase/supabase-js": "^2.112.4",
-    "next": "16.3.3",
+    "@supabase/supabase-js": "^2.120.0",
+    "next": "16.5.0",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },
@@ -21,7 +27,9 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.3.3",
+    "eslint-config-next": "16.5.0",
+    "playwright": "^1.66.1",
+    "supabase": "^3.5.0",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

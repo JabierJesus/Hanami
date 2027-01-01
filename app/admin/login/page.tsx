@@ -6,7 +6,7 @@ import {
   useState,
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import Link from "next/link";
 
 function AdminLoginForm() {
   const router = useRouter();
@@ -29,21 +29,33 @@ function AdminLoginForm() {
     setLoading(true);
     setError("");
 
-    const supabase = createClient();
-
-    const { error } =
-      await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-
-    if (error) {
-      setError("Correo o contraseña incorrectos.");
+    const login = await fetch("/api/admin/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    if (!login.ok) {
+      setError(
+        login.status === 429
+          ? "Demasiados intentos. Intenta nuevamente más tarde."
+          : "El servicio de autenticación no está disponible temporalmente.",
+      );
       setLoading(false);
       return;
     }
 
-    router.replace(redirectTo);
+    const { role } = await login.json() as { role?: string };
+
+    const destination =
+      role === "pos"
+        ? redirectTo.startsWith("/admin/pos")
+          ? redirectTo
+          : "/admin/pos"
+        : role === "admin"
+          ? redirectTo
+          : "/";
+
+    router.replace(destination);
     router.refresh();
   }
 
@@ -140,12 +152,12 @@ function AdminLoginForm() {
           </form>
 
           <div className="mt-7 border-t border-[#3A211B]/10 pt-6 text-center">
-            <a
+            <Link
               href="/"
               className="text-sm font-medium text-[#6F3548] transition hover:text-[#3A211B]"
             >
               Volver a Hanami
-            </a>
+            </Link>
           </div>
         </div>
 

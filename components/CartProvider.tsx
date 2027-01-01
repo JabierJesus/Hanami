@@ -3,9 +3,11 @@
 import {
   createContext,
   useContext,
+  useCallback,
   useState,
 } from "react";
 import { Product } from "@/data/products";
+import { clearCartState } from "@/lib/cart-state";
 
 type ProductWithStock = Product & {
   stock?: number;
@@ -40,6 +42,11 @@ type CartContextType = {
   clearCart: () => void;
 };
 
+const DEFAULT_LOCATION_ID =
+  process.env.NEXT_PUBLIC_HANAMI_LOCAL_STAGING === "true"
+    ? "10000000-0000-1000-8000-000000000001"
+    : "4fab6b19-afd1-4b8d-824a-3dacdfd7e7a3";
+
 const CartContext =
   createContext<CartContextType | null>(null);
 
@@ -52,7 +59,7 @@ export function CartProvider({
 
   const [locationId, setLocationIdState] =
     useState(
-      "4fab6b19-afd1-4b8d-824a-3dacdfd7e7a3"
+      DEFAULT_LOCATION_ID
     );
 
   const setLocationId = (newLocationId: string) => {
@@ -202,9 +209,9 @@ export function CartProvider({
     );
   };
 
-  const clearCart = () => {
-    setCart([]);
-  };
+  const clearCart = useCallback(() => {
+    setCart(clearCartState);
+  }, []);
 
   return (
     <CartContext.Provider

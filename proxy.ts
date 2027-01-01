@@ -1,10 +1,20 @@
-import { createServerClient } from "@supabase/ssr";
+import {
+  createServerClient,
+  type CookieOptions,
+} from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { authorizeWithClient } from "@/lib/admin-role";
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({
     request,
   });
+
+  const refreshedCookies: Array<{
+    name: string;
+    value: string;
+    options: CookieOptions;
+  }> = [];
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -19,6 +29,8 @@ export async function proxy(request: NextRequest) {
             request.cookies.set(name, value);
           });
 
+          refreshedCookies.push(...cookiesToSet);
+
           response = NextResponse.next({
             request,
           });
@@ -31,7 +43,19 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  const { data } = await supabase.auth.getClaims();
+  function redirectWithRefreshedCookies(url: URL) {
+    const redirect = NextResponse.redirect(url);
+
+    for (const cookie of refreshedCookies) {
+      redirect.cookies.set(
+        cookie.name,
+        cookie.value,
+        cookie.options
+      );
+    }
+
+    return redirect;
+  }
 
   const isAdminRoute =
     request.nextUrl.pathname.startsWith("/admin");
@@ -39,22 +63,48 @@ export async function proxy(request: NextRequest) {
   const isLoginPage =
     request.nextUrl.pathname === "/admin/login";
 
-  if (isAdminRoute && !isLoginPage && !data?.claims) {
-    const url = request.nextUrl.clone();
+  if (isAdminRoute) {
+    const isPosPage =
+      request.nextUrl.pathname === "/admin/pos" ||
+      request.nextUrl.pathname.startsWith("/admin/pos/");
 
-    url.pathname = "/admin/login";
-    url.searchParams.set(
-      "redirect",
-      request.nextUrl.pathname
+    const authorization = await authorizeWithClient(
+      supabase,
+      isPosPage ? ["admin", "pos"] : ["admin"]
     );
 
-    return NextResponse.redirect(url);
-  }
+    if (isLoginPage) {
+      if (authorization.authorized) {
+        return redirectWithRefreshedCookies(
+          new URL(
+            authorization.role === "pos"
+              ? "/admin/pos"
+              : "/admin",
+            request.url
+          )
+        );
+      }
 
-  if (isLoginPage && data?.claims) {
-    return NextResponse.redirect(
-      new URL("/admin", request.url)
-    );
+      return response;
+    }
+
+    if (!authorization.authenticated) {
+      const url = request.nextUrl.clone();
+
+      url.pathname = "/admin/login";
+      url.searchParams.set(
+        "redirect",
+        request.nextUrl.pathname
+      );
+
+      return redirectWithRefreshedCookies(url);
+    }
+
+    if (!authorization.authorized) {
+      return redirectWithRefreshedCookies(
+        new URL("/", request.url)
+      );
+    }
   }
 
   return response;

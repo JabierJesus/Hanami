@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { useCart } from "@/components/CartProvider";
+import { clearCheckoutIdempotencyKey } from "@/lib/checkout-idempotency";
 
 type OrderStatus =
   | "pending"
@@ -11,12 +13,22 @@ type OrderStatus =
   | "completed"
   | "cancelled";
 
+type PaymentStatus =
+  | "not_required"
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "expired"
+  | "cancelled"
+  | "refunded";
+
 type Order = {
   order_number: number;
   status: OrderStatus;
   order_type: string;
   order_time: string | null;
   total: number;
+  payment_status: PaymentStatus;
   location_id: string;
   locations: {
     name: string;
@@ -25,6 +37,7 @@ type Order = {
 
 function ConfirmacionContenido() {
   const searchParams = useSearchParams();
+  const { clearCart } = useCart();
 
   const pedido = searchParams.get("pedido");
   const local = searchParams.get("local");
@@ -34,8 +47,8 @@ function ConfirmacionContenido() {
 
   useEffect(() => {
     if (!pedido) {
-      setLoading(false);
-      return;
+      const timer = window.setTimeout(() => setLoading(false), 0);
+      return () => window.clearTimeout(timer);
     }
 
     async function loadOrder() {
@@ -104,7 +117,21 @@ function ConfirmacionContenido() {
     }, 5000);
 
     return () => clearInterval(interval);
-  }, [pedido, order]);
+  }, [pedido, order?.status]);
+
+  useEffect(() => {
+    if (!order) {
+      return;
+    }
+
+    if (
+      order.payment_status === "approved" ||
+      order.payment_status === "not_required"
+    ) {
+      clearCart();
+      clearCheckoutIdempotencyKey();
+    }
+  }, [clearCart, order?.payment_status]);
 
   function getStatusTitle(status: OrderStatus) {
     switch (status) {
@@ -147,6 +174,25 @@ function ConfirmacionContenido() {
 
       default:
         return "Estamos procesando tu pedido.";
+    }
+  }
+
+  function getPaymentStatusLabel(status: PaymentStatus) {
+    switch (status) {
+      case "approved":
+        return "Pago aprobado";
+      case "not_required":
+        return "Pago no requerido";
+      case "rejected":
+        return "Pago rechazado";
+      case "expired":
+        return "Pago expirado";
+      case "cancelled":
+        return "Pago cancelado";
+      case "refunded":
+        return "Pago reembolsado";
+      default:
+        return "Pago pendiente de verificación";
     }
   }
 
@@ -304,7 +350,7 @@ function ConfirmacionContenido() {
                     Detalles del pedido
                   </p>
 
-                  <div className="mt-5 grid gap-5 sm:grid-cols-2">
+                  <div className="mt-5 grid gap-5 sm:grid-cols-3">
                     <div>
                       <p className="text-xs font-medium uppercase tracking-[0.15em] text-[#3A211B]/40">
                         Local de retiro
@@ -328,6 +374,16 @@ function ConfirmacionContenido() {
                         {order.total.toLocaleString(
                           "es-CL"
                         )}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs font-medium uppercase tracking-[0.15em] text-[#3A211B]/40">
+                        Pago
+                      </p>
+
+                      <p className="mt-1.5 font-semibold">
+                        {getPaymentStatusLabel(order.payment_status)}
                       </p>
                     </div>
                   </div>

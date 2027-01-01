@@ -1,15 +1,23 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requirePos } from "@/lib/admin-auth";
+import { consumeRateLimit, limiterUnavailableResponse, rateLimitedResponse } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
-  const { authorized } = await requireAdmin();
+  const { authorized } = await requirePos();
 
   if (!authorized) {
     return NextResponse.json(
       { error: "No autorizado" },
       { status: 401 }
     );
+  }
+
+  try {
+    const limit = await consumeRateLimit(request, "admin_sensitive");
+    if (limit && !limit.allowed) return rateLimitedResponse(limit);
+  } catch {
+    return limiterUnavailableResponse();
   }
 
   try {
@@ -31,6 +39,7 @@ export async function POST(request: Request) {
 
     if (
       paymentMethod !== "efectivo" &&
+      paymentMethod !== "tarjeta" &&
       paymentMethod !== "transferencia"
     ) {
       return NextResponse.json(

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
+import { consumeRateLimit, limiterUnavailableResponse, rateLimitedResponse } from "@/lib/rate-limit";
 
 const TRACKING_EXPIRATION_HOURS = 48;
 
@@ -10,6 +11,13 @@ export async function GET(
   }
 ) {
   try {
+    let limit;
+    try {
+      limit = await consumeRateLimit(request, "public_order_tracking");
+    } catch {
+      return limiterUnavailableResponse();
+    }
+    if (limit && !limit.allowed) return rateLimitedResponse(limit);
     const { orderId } = await context.params;
 
     const uuidRegex =
@@ -30,6 +38,7 @@ export async function GET(
         order_type,
         order_time,
         total,
+        payment_status,
         location_id,
         created_at,
         locations (
@@ -68,6 +77,7 @@ export async function GET(
       order_type: data.order_type,
       order_time: data.order_time,
       total: data.total,
+      payment_status: data.payment_status,
       location_id: data.location_id,
       locations: data.locations,
     });

@@ -2,6 +2,15 @@ import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
 import { requireAdmin } from "@/lib/admin-auth";
 
+type MovementRow = {
+  id: string;
+  product_id: string;
+  quantity_change: number;
+  reason: string;
+  created_at: string;
+  products?: { name?: string } | null;
+};
+
 export async function GET(request: Request) {
   const { authorized } = await requireAdmin();
 
@@ -55,7 +64,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const movements = (data || []).map((movement: any) => ({
+    const movements = (data as MovementRow[] | null || []).map((movement) => ({
       id: movement.id,
       productId: movement.product_id,
       productName:

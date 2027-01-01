@@ -1,19 +1,49 @@
 import { NextResponse } from "next/server";
+import { createHash } from "node:crypto";
+import {
+  createKlapOrder,
+  getKlapReturnBaseUrl,
+  getKlapWebhookBaseUrl,
+  KlapApiError,
+} from "@/lib/klap";
 import { supabaseServer } from "@/lib/supabase-server";
+import { getRuntimeConfig } from "@/lib/runtime-config";
+import { consumeRateLimit, correlationId, limiterUnavailableResponse, rateLimitedResponse } from "@/lib/rate-limit";
+import { structuredError, structuredLog } from "@/lib/observability";
 
 const MAX_NAME_LENGTH = 100;
 const MAX_PHONE_LENGTH = 30;
 const MAX_EMAIL_LENGTH = 254;
 const MAX_PROMOTION_CODE_LENGTH = 50;
 const MAX_CART_ITEMS = 50;
-
 const uuidRegex =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const allowedPaymentMethods = [
   "tarjeta",
-  "transferencia",
 ];
+
+function stableSerialize(value: unknown): string {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value) ?? "null";
+  }
+
+  if (Array.isArray(value)) {
+    return `[${value.map(stableSerialize).join(",")}]`;
+  }
+
+  const record = value as Record<string, unknown>;
+  return `{${Object.keys(record)
+    .sort()
+    .map((key) => `${JSON.stringify(key)}:${stableSerialize(record[key])}`)
+    .join(",")}}`;
+}
+
+function createRequestFingerprint(input: Record<string, unknown>): string {
+  return createHash("sha256")
+    .update(stableSerialize(input))
+    .digest("hex");
+}
 
 const allowedOrderTypes = [
   "retiro",
@@ -21,6 +51,42 @@ const allowedOrderTypes = [
 
 export async function POST(request: Request) {
   try {
+    const requestId = correlationId(request);
+    let limit;
+    try {
+      limit = await consumeRateLimit(request, "checkout");
+    } catch (error) {
+      structuredError("checkout_rate_limiter_unavailable", error, { requestId });
+      return limiterUnavailableResponse();
+    }
+    if (limit && !limit.allowed) return rateLimitedResponse(limit);
+    structuredLog("checkout_started", { requestId });
+    const runtimeConfig = getRuntimeConfig();
+    const localCheckoutEnabled =
+      runtimeConfig.hanamiEnv === "local" &&
+      process.env.HANAMI_LOCAL_STAGING_CHECKOUT === "true";
+    if (
+      !runtimeConfig.sandboxCheckoutEnabled ||
+      (runtimeConfig.hanamiEnv === "local" && !localCheckoutEnabled)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "El checkout online estará disponible cuando Klap esté integrado.",
+        },
+        { status: 503 }
+      );
+    }
+
+    const idempotencyKey = request.headers.get("Idempotency-Key")?.trim();
+
+    if (!idempotencyKey || idempotencyKey.length < 16 || idempotencyKey.length > 200) {
+      return NextResponse.json(
+        { error: "Falta una clave de idempotencia válida." },
+        { status: 400 }
+      );
+    }
+
     let body: unknown;
 
     try {
@@ -60,7 +126,6 @@ export async function POST(request: Request) {
 
     if (
       typeof name !== "string" ||
-      typeof phone !== "string" ||
       typeof paymentMethod !== "string" ||
       typeof locationId !== "string" ||
       !Array.isArray(cart) ||
@@ -73,11 +138,19 @@ export async function POST(request: Request) {
     }
 
     const cleanName = name.trim();
-    const cleanPhone = phone.trim();
 
-    if (!cleanName || !cleanPhone) {
+    if (phone !== undefined && phone !== null && typeof phone !== "string") {
       return NextResponse.json(
-        { error: "El nombre y teléfono son obligatorios" },
+        { error: "El teléfono no es válido" },
+        { status: 400 },
+      );
+    }
+
+    const cleanPhone = typeof phone === "string" ? phone.trim() || null : null;
+
+    if (!cleanName) {
+      return NextResponse.json(
+        { error: "El nombre es obligatorio" },
         { status: 400 }
       );
     }
@@ -89,7 +162,7 @@ export async function POST(request: Request) {
       );
     }
 
-    if (cleanPhone.length > MAX_PHONE_LENGTH) {
+    if (cleanPhone && cleanPhone.length > MAX_PHONE_LENGTH) {
       return NextResponse.json(
         { error: "El teléfono es demasiado largo" },
         { status: 400 }
@@ -129,21 +202,21 @@ export async function POST(request: Request) {
       );
     }
 
-    if (
-      email !== undefined &&
-      email !== null &&
-      typeof email !== "string"
-    ) {
+    if (typeof email !== "string") {
       return NextResponse.json(
-        { error: "El correo electrónico no es válido" },
+        { error: "El correo electrónico es obligatorio" },
         { status: 400 }
       );
     }
 
-    const cleanEmail =
-      typeof email === "string"
-        ? email.trim()
-        : "";
+    const cleanEmail = email.trim();
+
+    if (!cleanEmail) {
+      return NextResponse.json(
+        { error: "El correo electrónico es obligatorio" },
+        { status: 400 },
+      );
+    }
 
     if (cleanEmail.length > MAX_EMAIL_LENGTH) {
       return NextResponse.json(
@@ -199,6 +272,24 @@ export async function POST(request: Request) {
       );
     }
 
+    const requestFingerprint = createRequestFingerprint({
+      name: cleanName,
+      phone: cleanPhone,
+      email: cleanEmail,
+      birthday:
+        typeof birthday === "string" ? birthday : null,
+      marketingConsent: marketingConsent === true,
+      orderType: cleanOrderType,
+      orderTime:
+        typeof orderTime === "string" && orderTime
+          ? orderTime
+          : null,
+      paymentMethod,
+      cart,
+      locationId,
+      promotionCode: cleanPromotionCode,
+    });
+
     // 1. Verificar que el local exista y esté activo
     const { data: location, error: locationError } =
       await supabaseServer
@@ -224,16 +315,26 @@ export async function POST(request: Request) {
     // 2. Buscar o crear cliente
     let customer;
 
-    const {
-      data: existingCustomer,
-      error: existingCustomerError,
-    } = await supabaseServer
+    let { data: existingCustomer, error: existingCustomerError } =
+      await supabaseServer
       .from("customers")
       .select(
         "id, name, phone, email, birthday, marketing_consent, marketing_consent_at"
       )
-      .eq("phone", cleanPhone)
+      .ilike("email", cleanEmail)
       .maybeSingle();
+
+    if (!existingCustomer && !existingCustomerError && cleanPhone) {
+      const phoneLookup = await supabaseServer
+        .from("customers")
+        .select(
+          "id, name, phone, email, birthday, marketing_consent, marketing_consent_at",
+        )
+        .eq("phone", cleanPhone)
+        .maybeSingle();
+      existingCustomer = phoneLookup.data;
+      existingCustomerError = phoneLookup.error;
+    }
 
     if (existingCustomerError) {
       console.error(
@@ -344,6 +445,33 @@ export async function POST(request: Request) {
       customer = newCustomer;
     }
 
+    const { data: unresolvedPayments, error: unresolvedPaymentsError } =
+      await supabaseServer
+        .from("orders")
+        .select("id")
+        .eq("customer_id", customer.id)
+        .eq("order_channel", "online")
+        .eq("payment_status", "unknown")
+        .limit(1);
+
+    if (unresolvedPaymentsError) {
+      console.error("ERROR VERIFICANDO PAGOS PENDIENTES:", unresolvedPaymentsError);
+      return NextResponse.json(
+        { error: "No se pudo verificar el estado de pagos anteriores" },
+        { status: 500 },
+      );
+    }
+
+    if (unresolvedPayments?.length) {
+      return NextResponse.json(
+        {
+          error:
+            "Existe un pago anterior cuyo resultado requiere verificación antes de iniciar otro checkout.",
+        },
+        { status: 409 },
+      );
+    }
+
     // 3. Crear pedido mediante la función transaccional.
     // El RPC vuelve a validar productos, precios, stock,
     // promociones y total en el servidor.
@@ -367,6 +495,8 @@ export async function POST(request: Request) {
               : null,
           p_promotion_code:
             cleanPromotionCode,
+            p_idempotency_key: idempotencyKey,
+            p_request_fingerprint: requestFingerprint,
         }
       );
 
@@ -386,12 +516,100 @@ export async function POST(request: Request) {
       );
     }
 
-    return NextResponse.json(data);
-  } catch (error) {
-    console.error(
-      "ERROR INTERNO CREANDO PEDIDO:",
-      error
+    const orderId =
+      data && typeof data === "object" && "orderId" in data && typeof data.orderId === "string"
+        ? data.orderId
+        : null;
+    if (!orderId) {
+      return NextResponse.json({ error: "No se pudo identificar el pedido creado" }, { status: 500 });
+    }
+
+    const { data: payment, error: paymentError } = await supabaseServer.rpc(
+      "create_payment_attempt",
+      {
+        p_order_id: orderId,
+        p_idempotency_key: idempotencyKey,
+      },
     );
+    if (paymentError || !payment?.id) {
+      return NextResponse.json({ error: "No se pudo iniciar el intento de pago" }, { status: 502 });
+    }
+
+    if (payment.status === "unknown") {
+      return NextResponse.json(
+        { error: "El resultado del pago anterior requiere verificación." },
+        { status: 409 },
+      );
+    }
+
+    if (payment.status === "rejected") {
+      return NextResponse.json(
+        {
+          error:
+            "El pago anterior fue rechazado. Inicia un nuevo checkout para volver a intentarlo.",
+        },
+        { status: 409 },
+      );
+    }
+
+    const webhookBaseUrl = getKlapWebhookBaseUrl();
+    const returnBaseUrl = getKlapReturnBaseUrl();
+    const returnUrl = `${returnBaseUrl}/confirmacion?pedido=${encodeURIComponent(orderId)}`;
+    try {
+      const klap = await createKlapOrder({
+        referenceId: orderId,
+        idempotencyKey: payment.id,
+        amount: payment.amount,
+        user: { email: cleanEmail, country: "CL" },
+        returnUrl,
+        cancelUrl: returnUrl,
+        webhookValidationUrl: `${webhookBaseUrl}/api/webhooks/klap?event=validation`,
+        webhookConfirmUrl: `${webhookBaseUrl}/api/webhooks/klap?event=confirm`,
+        webhookRejectUrl: `${webhookBaseUrl}/api/webhooks/klap?event=reject`,
+      });
+
+      const { error: referenceError } = await supabaseServer.rpc(
+        "set_payment_provider_reference",
+        {
+          p_payment_id: payment.id,
+          p_provider_reference: klap.order_id,
+        },
+      );
+      if (referenceError) throw new Error("No se pudo vincular el pago con Klap");
+
+      return NextResponse.json({
+        ...data,
+        paymentId: payment.id,
+        klapOrderId: klap.order_id,
+        redirectUrl: klap.redirect_url,
+      });
+    } catch (error) {
+      if (error instanceof KlapApiError) {
+        structuredError("klap_create_order_rejected", error, {
+          requestId,
+          status: error.status,
+          code: error.providerCode,
+          message: error.providerMessage,
+        });
+      }
+      if (error instanceof KlapApiError && error.status < 500) {
+        await supabaseServer.rpc("reject_payment", {
+          p_payment_id: payment.id,
+          p_reason: "klap_order_creation_rejected",
+        });
+      } else {
+        await supabaseServer.rpc("mark_payment_unknown", {
+          p_payment_id: payment.id,
+          p_reason: "klap_order_creation_outcome_unknown",
+        });
+      }
+      return NextResponse.json(
+        { error: "No se pudo iniciar el pago con Klap" },
+        { status: 502 },
+      );
+    }
+  } catch (error) {
+    structuredError("checkout_failed", error);
 
     return NextResponse.json(
       { error: "Error interno del servidor" },
