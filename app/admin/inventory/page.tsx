@@ -42,6 +42,7 @@ export default function InventoryPage() {
   const [loadingMovements, setLoadingMovements] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [lowStockThreshold, setLowStockThreshold] = useState(5);
 
   const [adjustingProduct, setAdjustingProduct] =
     useState<Product | null>(null);
@@ -359,7 +360,7 @@ export default function InventoryPage() {
       return "font-bold text-red-400";
     }
 
-    if (stock <= 5) {
+    if (stock <= lowStockThreshold) {
       return "font-semibold text-orange-400";
     }
 
@@ -479,6 +480,12 @@ export default function InventoryPage() {
     setMovementToDate("");
   };
 
+  function exportInventory() {
+    const rows = [["producto", "local", "stock", "estado"], ...products.map(product => [product.name, currentLocation?.name || "", product.stock, product.stock === 0 ? "sin stock" : product.stock <= lowStockThreshold ? "bajo" : "disponible"])]
+      .map(row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(",")).join("\n");
+    const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob(["\ufeff" + rows], { type: "text/csv;charset=utf-8" })); link.download = "inventario.csv"; link.click(); URL.revokeObjectURL(link.href);
+  }
+
   if (loading) {
     return (
       <main className="min-h-screen bg-zinc-950 px-6 py-12 text-zinc-100">
@@ -554,6 +561,11 @@ export default function InventoryPage() {
           >
             Actualizar
           </button>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
+          <label className="text-sm text-zinc-400">Umbral de stock bajo<input type="number" min="0" value={lowStockThreshold} onChange={event => setLowStockThreshold(Math.max(0, Number(event.target.value) || 0))} className="ml-3 w-20 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-white" /></label>
+          <div className="flex gap-3 text-sm"><span className="rounded-lg bg-red-950 px-3 py-2 text-red-300">Sin stock: {products.filter(p => p.stock === 0).length}</span><span className="rounded-lg bg-orange-950 px-3 py-2 text-orange-300">Bajo: {products.filter(p => p.stock > 0 && p.stock <= lowStockThreshold).length}</span><button onClick={exportInventory} className="rounded-lg border border-zinc-700 px-3 py-2 font-semibold">Exportar CSV</button></div>
         </div>
 
         {error && (

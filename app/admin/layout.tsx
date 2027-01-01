@@ -3,6 +3,9 @@ import AdminLogoutButton from "@/components/AdminLogoutButton";
 
 const navigation = [
   { name: "Clientes", href: "/admin/customers", icon: "C" },
+  { name: "Equipo", href: "/admin/employees", icon: "E" },
+  { name: "Locales", href: "/admin/locations", icon: "L" },
+  { name: "Fidelización", href: "/admin/loyalty", icon: "F" },
   { name: "Dashboard", href: "/admin", icon: "D" },
   { name: "Pedidos", href: "/admin/orders", icon: "P" },
   { name: "POS", href: "/admin/pos", icon: "POS" },

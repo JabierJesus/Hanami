@@ -164,6 +164,9 @@ export async function PATCH(request: Request) {
         );
       }
 
+      const { error: loyaltyError } = await supabaseServer.rpc("reverse_loyalty_for_order", { p_order_id: orderId });
+      if (loyaltyError) console.error("LOYALTY REVERSAL DEFERRED:", loyaltyError);
+
       return NextResponse.json(data);
     }
 
@@ -189,6 +192,11 @@ export async function PATCH(request: Request) {
         },
         { status: 500 }
       );
+    }
+
+    if (status === "completed") {
+      const { error: loyaltyError } = await supabaseServer.rpc("accrue_loyalty_for_order", { p_order_id: orderId });
+      if (loyaltyError) console.error("LOYALTY ACCRUAL DEFERRED:", loyaltyError);
     }
 
     return NextResponse.json({
