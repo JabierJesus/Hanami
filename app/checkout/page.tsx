@@ -30,6 +30,9 @@ export default function Checkout() {
   const [birthday, setBirthday] = useState("");
   const [marketingConsent, setMarketingConsent] =
     useState(false);
+  const [pickupMode, setPickupMode] = useState<"now" | "scheduled">("now");
+  const [pickupDate, setPickupDate] = useState("");
+  const [pickupTime, setPickupTime] = useState("");
 
   const [paymentMethod, setPaymentMethod] =
     useState("tarjeta");
@@ -57,6 +60,9 @@ export default function Checkout() {
   );
 
   const total = Math.max(subtotal - discount, 0);
+  const orderTime = pickupMode === "scheduled" && pickupDate && pickupTime
+    ? new Date(`${pickupDate}T${pickupTime}:00`).toISOString()
+    : null;
 
   const applyPromotion = async (
     code: string | null = null
@@ -278,7 +284,7 @@ export default function Checkout() {
                 birthday: birthday || null,
                 marketingConsent,
                 orderType: "retiro",
-                orderTime: null,
+                orderTime,
                 paymentMethod,
                 cart,
                 locationId,
@@ -294,7 +300,7 @@ export default function Checkout() {
             marketingConsent,
 
             orderType: "retiro",
-            orderTime: null,
+            orderTime,
 
             paymentMethod,
             cart,
@@ -635,7 +641,19 @@ export default function Checkout() {
             Retiro
           </h2>
 
-          <div className="mt-5 rounded-3xl border border-[#E8A0B8]/40 bg-[#FCEEF2] p-6">
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <button type="button" onClick={() => setPickupMode("now")} className={`rounded-3xl border p-5 text-left ${pickupMode === "now" ? "border-[#C96F8D] bg-[#FCEEF2]" : "border-[#3A211B]/10 bg-white"}`}>
+              <p className="font-bold text-[#6F3548]">Retiro inmediato</p>
+              <p className="mt-1 text-sm text-[#6F3548]/70">Listo normalmente en 10–15 minutos.</p>
+            </button>
+            <button type="button" onClick={() => setPickupMode("scheduled")} className={`rounded-3xl border p-5 text-left ${pickupMode === "scheduled" ? "border-[#C96F8D] bg-[#FCEEF2]" : "border-[#3A211B]/10 bg-white"}`}>
+              <p className="font-bold text-[#6F3548]">Programar retiro</p>
+              <p className="mt-1 text-sm text-[#6F3548]/70">Elige una fecha y hora para retirar.</p>
+            </button>
+          </div>
+          {pickupMode === "scheduled" && <div className="mt-3 grid gap-3 rounded-2xl border border-[#E8A0B8]/40 bg-[#FCEEF2] p-5 sm:grid-cols-2"><label className="text-sm font-semibold">Fecha<input type="date" required value={pickupDate} min={new Date().toISOString().slice(0, 10)} onChange={event => setPickupDate(event.target.value)} className="mt-2 w-full rounded-xl border border-[#3A211B]/15 bg-white px-3 py-3" /></label><label className="text-sm font-semibold">Hora<input type="time" required value={pickupTime} onChange={event => setPickupTime(event.target.value)} className="mt-2 w-full rounded-xl border border-[#3A211B]/15 bg-white px-3 py-3" /></label><p className="sm:col-span-2 text-xs text-[#3A211B]/60">La confirmación final depende de la capacidad del local y del horario comercial configurado.</p></div>}
+          {/* The backend validates the final time and stock before creating the order. */}
+          <div className="sr-only">
             <div className="flex items-start gap-4">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-xl">
                 ⚡
@@ -657,7 +675,7 @@ export default function Checkout() {
                 </p>
               </div>
             </div>
-          </div>
+            </div>
         </section>
 
         {/* Payment */}

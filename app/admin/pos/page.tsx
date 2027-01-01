@@ -45,6 +45,7 @@ export default function POSPage() {
 
   const [selectedCategory, setSelectedCategory] =
     useState<string>("all");
+  const [productSearch, setProductSearch] = useState("");
 
   const [cart, setCart] = useState<CartItem[]>([]);
 
@@ -83,6 +84,7 @@ export default function POSPage() {
 
   const [successMessage, setSuccessMessage] =
     useState("");
+  const [lastSale, setLastSale] = useState<{ orderNumber: number; total: number } | null>(null);
 
   async function loadProducts() {
     try {
@@ -186,10 +188,16 @@ export default function POSPage() {
       );
     }
 
+    if (productSearch.trim()) {
+      const query = productSearch.trim().toLocaleLowerCase();
+      result = result.filter((product) => product.name.toLocaleLowerCase().includes(query));
+    }
+
     return result;
   }, [
     products,
     selectedCategory,
+    productSearch,
   ]);
 
   const total = useMemo(() => {
@@ -424,6 +432,7 @@ export default function POSPage() {
           "es-CL"
         )}`
       );
+      setLastSale({ orderNumber: data.orderNumber, total: data.total });
 
       setCart([]);
       setCustomer(null);
@@ -518,6 +527,14 @@ export default function POSPage() {
           </div>
         )}
 
+        {lastSale && successMessage && (
+          <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+            <span>Venta #{lastSale.orderNumber} lista para entregar.</span>
+            <button type="button" onClick={() => window.print()} className="rounded-lg border border-green-700 px-3 py-1.5 font-semibold">Imprimir comprobante</button>
+            <button type="button" onClick={() => { setLastSale(null); setSuccessMessage(""); }} className="rounded-lg px-3 py-1.5 font-semibold">Nueva venta</button>
+          </div>
+        )}
+
         <div className="grid gap-4 lg:grid-cols-[1fr_400px]">
 
           {/* PRODUCTS */}
@@ -563,6 +580,10 @@ export default function POSPage() {
               )}
 
             </div>
+
+            <label className="mb-4 block text-sm font-medium text-gray-600">Buscar producto
+              <input value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder="Nombre del producto" className="mt-2 w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-900 outline-none focus:border-black" />
+            </label>
 
             {filteredProducts.length === 0 ? (
               <div className="rounded-xl border border-dashed border-gray-300 p-10 text-center text-gray-500">
@@ -835,6 +856,8 @@ export default function POSPage() {
                 </button>
 
               </div>
+
+              <p className="mb-4 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-500">TUU Pro 2: integración pendiente de activación y verificación del proveedor.</p>
 
               <button
                 type="button"
