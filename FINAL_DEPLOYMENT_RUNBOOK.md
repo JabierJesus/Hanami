@@ -124,6 +124,28 @@ WHOLESALE_EMAIL_FROM=<verified-sender>
 WHOLESALE_EMAIL_TO=<monitored-mailbox>
 ```
 
+CRM and email automation values are server-only. Keep all three sending
+switches disabled until the operator approves a controlled Resend pilot.
+Required names are:
+
+HANAMI_MARKETING_SENDING_ENABLED=false
+HANAMI_TRANSACTIONAL_EMAIL_ENABLED=false
+HANAMI_EMAIL_PROVIDER=mock
+RESEND_API_KEY=<server-only-secret>
+RESEND_WEBHOOK_SECRET=<server-only-secret>
+HANAMI_MARKETING_FROM=<verified-hanami-sender>
+MIRADOR_MARKETING_FROM=<verified-mirador-sender>
+HANAMI_EMAIL_FROM=<verified-hanami-transactional-sender>
+MIRADOR_EMAIL_FROM=<verified-mirador-transactional-sender>
+HANAMI_PUBLIC_BASE_URL=https://<hanami-production-domain>
+MIRADOR_PUBLIC_BASE_URL=https://<mirador-production-domain>
+HANAMI_MARKETING_CRON_SECRET=<server-only-secret>
+
+Register POST /api/webhooks/resend in Resend and schedule an authenticated
+POST /api/marketing/cron in America/Santiago. HANAMI_EMAIL_PROVIDER=mock is
+for local previews only; real delivery requires verified domains, consent,
+unsubscribe/suppression checks and webhook monitoring.
+
 The following must be absent from Production for this release:
 
 ```text
@@ -202,6 +224,9 @@ Verify the target project reference before linking. The exact canonical order is
 11. `supabase/migrations/20270101000400_pos_transaction_attempts.sql`
 12. `supabase/migrations/20270101000500_internal_operations.sql`
 13. `supabase/migrations/20270101000600_security_remediation_contracts.sql`
+14. `supabase/migrations/20270101000700_crm_marketing_automation.sql`
+15. `supabase/migrations/20270101000800_loyalty_customer_access.sql`
+16. `supabase/migrations/20270101000900_crm_pgcrypto_search_path.sql`
 
 After the approved production reference is known, inspect remote history and
 preview the push. `--remote=<ref>` is intentionally explicit so an accidental
@@ -262,6 +287,12 @@ Check `cron.job` and recent `cron.job_run_details` rows. Assign an owner and
 alert path for application 5xx responses, failed jobs, reconciliation-required
 payments, invalid webhook attempts, negative/insufficient inventory, invitation
 compensation failures, wholesale delivery failures and backup failures.
+
+Also schedule the CRM job POST /api/marketing/cron with the
+HANAMI_MARKETING_CRON_SECRET Bearer token in America/Santiago. Monitor
+POST /api/webhooks/resend for signature failures, replay duplicates and
+bounce/complaint suppression. Keep marketing and transactional sending
+disabled until the Resend configuration and a controlled pilot are approved.
 
 The repository has no third-party error-reporting integration. The first release
 can use Vercel deployment/runtime logs and Supabase logs, but an operator must

@@ -16,7 +16,13 @@ export async function POST(request: Request) {
   if (consentError) return NextResponse.json({ error: "No se pudo procesar la baja." }, { status: 503 });
   const customer = Array.isArray(link.customers) ? link.customers[0] : link.customers as { email?: string | null } | null;
   if (customer?.email) {
-    await supabaseServer.from("email_suppressions").insert({ email: customer.email.toLowerCase(), brand_id: link.brand_id, reason: "unsubscribe", source_event_id: link.id });
+    const { error: suppressionError } = await supabaseServer.from("email_suppressions").insert({ email: customer.email.toLowerCase(), brand_id: link.brand_id, reason: "unsubscribe", source_event_id: link.id });
+    if (suppressionError && suppressionError.code !== "23505") return NextResponse.json({ error: "No se pudo procesar la baja." }, { status: 503 });
+    const [{ error: outboxError }, { error: recipientError }] = await Promise.all([
+      supabaseServer.from("email_outbox").update({ status: "suppressed", last_error: "marketing consent withdrawn" }).eq("customer_id", link.customer_id).eq("brand_id", link.brand_id).eq("kind", "marketing").in("status", ["queued", "sending"]),
+      supabaseServer.from("marketing_campaign_recipients").update({ status: "suppressed", last_error: "marketing consent withdrawn" }).eq("customer_id", link.customer_id).in("status", ["queued", "sending"]),
+    ]);
+    if (outboxError || recipientError) return NextResponse.json({ error: "No se pudo procesar la baja." }, { status: 503 });
   }
   await supabaseServer.from("marketing_unsubscribe_tokens").update({ used_at: new Date().toISOString() }).eq("id", link.id);
   return NextResponse.json({ success: true, message: "Se detuvieron las comunicaciones de marketing para esta marca." }, { headers: { "Cache-Control": "no-store" } });

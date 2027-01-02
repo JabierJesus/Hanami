@@ -85,6 +85,35 @@ Wholesale email is optional for the first release and remains disabled unless al
 
 If these values are absent, the wholesale workflow must report configuration failure without exposing provider details; do not invent an email address.
 
+## CRM, marketing and receipts
+
+CRM sending is disabled by default. Supply and approve these values before
+enabling any campaign or automated email:
+
+| Value | Hanami | Mirador | Configure in |
+| --- | --- | --- | --- |
+| Marketing sender identity | PENDING | PENDING | HANAMI_MARKETING_FROM, MIRADOR_MARKETING_FROM |
+| Transactional sender identity | PENDING | PENDING | HANAMI_EMAIL_FROM, MIRADOR_EMAIL_FROM |
+| Public HTTPS base URL | PENDING | PENDING | HANAMI_PUBLIC_BASE_URL, MIRADOR_PUBLIC_BASE_URL |
+| Campaign owner and approval contact | PENDING | PENDING | Operator runbook and admin audit |
+| Standard campaign copy and unsubscribe language | PENDING | PENDING | Administrator campaign templates |
+
+The operator must also supply server-only RESEND_API_KEY, RESEND_WEBHOOK_SECRET
+and HANAMI_MARKETING_CRON_SECRET, configure the Resend webhook at
+/api/webhooks/resend, and schedule /api/marketing/cron in the
+America/Santiago timezone. Keep
+HANAMI_MARKETING_SENDING_ENABLED=false,
+HANAMI_TRANSACTIONAL_EMAIL_ENABLED=false and HANAMI_EMAIL_PROVIDER=mock until
+domain verification, suppression, unsubscribe, webhook and spending-limit
+checks are approved.
+
+Birthday, first-purchase, inactivity, VIP and loyalty automation rules remain
+inactive until the business owner supplies the qualifying event, campaign,
+frequency, copy and coupon policy for each brand. Receipts are transactional
+communications and remain independent of marketing consent. They are not SII
+boletas or facturas; an SII issuance contract is still required for fiscal
+documents.
+
 ## Domains and runtime configuration
 
 Production values are supplied in Vercel encrypted environment configuration and the approved Supabase project, never committed here:

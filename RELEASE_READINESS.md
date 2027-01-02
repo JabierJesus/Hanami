@@ -16,7 +16,7 @@ Intentionally disabled: online Klap checkout, Klap production webhooks, TUU term
 
 ## Completed controls and evidence
 
-- Disposable full migration, RLS, privilege, POS atomicity/idempotency, inventory concurrency, final-admin concurrency, loyalty, and financial-preservation verification passed through `20270101000600`.
+- Disposable full migration, RLS, privilege, POS atomicity/idempotency, inventory concurrency, final-admin concurrency, loyalty, CRM and financial-preservation verification passed through `20270101000900`.
 - `SECURITY_VERIFICATION_REPORT.md` records the evidence and residual deployment checks.
 - Guest checkout does not attach to canonical customers by known contact data.
 - New order tracking requires a secure token; legacy UUID-only tracking returns `410`.
@@ -25,6 +25,12 @@ Intentionally disabled: online Klap checkout, Klap production webhooks, TUU term
 - Cookies, security headers, CSV escaping, error redaction, transaction idempotency, and employee compensation controls are implemented and locally tested.
 
 ## Launch blockers
+
+CRM campaign, brand-consent, segmentation, coupon, loyalty-access, receipt
+outbox, unsubscribe/suppression and automation contracts are implemented.
+Local synthetic E2E verification covers campaign lifecycle, America/Santiago
+events, concurrent redemption, retry claiming, duplicate prevention and
+financial-record preservation.
 
 Do not authorize release until the operator has completed and recorded:
 
@@ -36,6 +42,10 @@ Do not authorize release until the operator has completed and recorded:
 6. Deployed checks for cookies, security headers, CSRF Origin behavior, rate limiting, no-store tracking responses, and disabled payment endpoints.
 7. pg_cron installation and monitoring for the three required maintenance jobs.
 8. A clean storefront/admin/POS smoke test using a real approved employee account, without live payments.
+9. If CRM email is enabled for launch, Resend domains, sender identities,
+   webhook secret, cron secret, scheduler, suppression monitoring and a
+   controlled internal pilot must be approved. CRM remains fully usable with
+   sending disabled.
 
 External provider activation is not a launch requirement for this release. Klap/TUU remain disabled.
 
@@ -56,6 +66,9 @@ Apply only after backup and isolated restore rehearsal, using the exact files be
 11. `20270101000400_pos_transaction_attempts.sql`
 12. `20270101000500_internal_operations.sql`
 13. `20270101000600_security_remediation_contracts.sql`
+14. `20270101000700_crm_marketing_automation.sql`
+15. `20270101000800_loyalty_customer_access.sql`
+16. `20270101000900_crm_pgcrypto_search_path.sql`
 
 The disposable runner is the reference ordering and regression sequence. Hosted application of this chain remains an operator-controlled action and was not performed by this work.
 
@@ -97,6 +110,20 @@ Server/public runtime values:
 
 Optional wholesale values, only when configured: `RESEND_API_KEY`, `WHOLESALE_EMAIL_FROM`, and `WHOLESALE_EMAIL_TO`.
 
+CRM values, all server-only except the public base URLs:
+
+- HANAMI_MARKETING_SENDING_ENABLED=false
+- HANAMI_TRANSACTIONAL_EMAIL_ENABLED=false
+- HANAMI_EMAIL_PROVIDER=mock
+- RESEND_API_KEY, RESEND_WEBHOOK_SECRET, HANAMI_MARKETING_CRON_SECRET
+- HANAMI_MARKETING_FROM, MIRADOR_MARKETING_FROM
+- HANAMI_EMAIL_FROM, MIRADOR_EMAIL_FROM
+- HANAMI_PUBLIC_BASE_URL, MIRADOR_PUBLIC_BASE_URL
+
+Register /api/webhooks/resend and schedule authenticated
+/api/marketing/cron in America/Santiago only after the operator approves real
+delivery. Local and first-release defaults remain fail-closed.
+
 Must be absent in this release: `KLAP_API_KEY`, `KLAP_API_BASE_URL`, `KLAP_WEBHOOK_BASE_URL`, `KLAP_RETURN_BASE_URL`, `VERCEL_AUTOMATION_BYPASS_SECRET`, and TUU credentials. Never place a secret in a `NEXT_PUBLIC_*` variable.
 
 Vercel and Supabase environments must be populated separately. Verify the Supabase hostname and `HANAMI_ENV` together before saving; staging must remain `qxrqxkoxmyqptdzieyle` and must never be copied into production.
@@ -120,6 +147,11 @@ After migrations and only after confirming `pg_cron` is enabled, an operator run
 
 Monitor job failures, reconciliation-required payments, invalid webhooks, negative/insufficient inventory, Auth invitation cleanup failures, wholesale delivery failures, and application 5xx responses. Keep financial and audit records immutable.
 
+Add hanami-marketing-cron as an authenticated POST to /api/marketing/cron in
+America/Santiago, and monitor Resend webhook delivery at
+/api/webhooks/resend for signature failures, replay duplicates and
+bounce/complaint suppression.
+
 ## Final authorization checklist
 
 - [ ] `BUSINESS_CONFIGURATION.md` approved and all required values supplied.
@@ -131,6 +163,8 @@ Monitor job failures, reconciliation-required payments, invalid webhooks, negati
 - [ ] Employee/location/catalog/inventory setup approved.
 - [ ] Cookies, headers, CSRF, rate-limit, tracking, and disabled payment smoke checks passed on the deployed target.
 - [ ] Maintenance jobs active and monitored.
+- [ ] CRM migration 00700, 00800 and 00900 order/hashes reviewed; CRM sending
+      is disabled unless Resend configuration and pilot approval are recorded.
 - [ ] Manual payment/reconciliation operating procedure acknowledged.
 - [ ] Rollback owner and incident contact available.
 

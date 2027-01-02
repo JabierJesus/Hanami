@@ -71,6 +71,17 @@ export async function PATCH(request: Request) {
   if (!id) return NextResponse.json({ error: "Falta la campaña" }, { status: 400 });
   const { data: existing, error: lookupError } = await supabaseServer.from("marketing_campaigns").select("*").eq("id", id).maybeSingle();
   if (lookupError || !existing) return NextResponse.json({ error: "Campaña no encontrada" }, { status: 404 });
+  if (body?.status === "cancelled") {
+    if (!["draft", "scheduled", "sending"].includes(existing.status)) return NextResponse.json({ error: "Esta campaña ya no se puede cancelar" }, { status: 409 });
+    const { error: cancelError } = await supabaseServer.from("marketing_campaigns").update({ status: "cancelled", updated_at: new Date().toISOString(), completed_at: new Date().toISOString() }).eq("id", id).in("status", ["draft", "scheduled", "sending"]);
+    if (cancelError) return NextResponse.json({ error: "No se pudo cancelar la campaña" }, { status: 500 });
+    const [outboxResult, recipientResult] = await Promise.all([
+      supabaseServer.from("email_outbox").update({ status: "suppressed", last_error: "campaign cancelled" }).eq("campaign_id", id).in("status", ["queued", "sending"]),
+      supabaseServer.from("marketing_campaign_recipients").update({ status: "cancelled", last_error: "campaign cancelled" }).eq("campaign_id", id).in("status", ["queued", "sending"]),
+    ]);
+    if (outboxResult.error || recipientResult.error) return NextResponse.json({ error: "No se pudo cancelar la cola de la campaña" }, { status: 503 });
+    return NextResponse.json({ cancelled: true, id });
+  }
   if (!["draft", "scheduled"].includes(existing.status)) return NextResponse.json({ error: "Solo se pueden editar campañas en borrador o programadas" }, { status: 409 });
   const merged = { brandId: body?.brandId ?? existing.brand_id, name: body?.name ?? existing.name, subject: body?.subject ?? existing.subject, templateKey: body?.templateKey ?? existing.template_key, templateHtml: body?.templateHtml ?? existing.template_html, templateText: body?.templateText ?? existing.template_text, segment: body?.segment ?? existing.segment, couponConfig: body?.couponConfig === undefined ? existing.coupon_config : body.couponConfig, scheduledAt: body?.scheduledAt === undefined ? existing.scheduled_at : body.scheduledAt, maxRecipients: body?.maxRecipients ?? existing.max_recipients };
   const parsed = validateCampaignInput(merged);

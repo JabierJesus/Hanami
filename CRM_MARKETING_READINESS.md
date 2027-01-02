@@ -36,8 +36,9 @@ not an authorization to send email or apply a hosted migration.
 
 ## Migration
 
-`supabase/migrations/20270101000700_crm_marketing_automation.sql` and
-`supabase/migrations/20270101000800_loyalty_customer_access.sql` are additive.
+`supabase/migrations/20270101000700_crm_marketing_automation.sql`,
+`supabase/migrations/20270101000800_loyalty_customer_access.sql` and
+`supabase/migrations/20270101000900_crm_pgcrypto_search_path.sql` are additive.
 It creates consent, campaign, coupon issuance, recipient, outbox, suppression,
 email-event and automation tables; adds campaign/brand fields to promotions;
 adds expiring loyalty access tokens and configurable loyalty fields; and
@@ -95,6 +96,9 @@ test send have been approved by the operator.
 - `npx tsc --noEmit`
 - `npm run test:unit`, including `lib/marketing.test.mjs`
 - `npm run test:sql`, including `supabase/tests/crm_marketing_regression.sql`
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-crm-local-e2e.ps1`
+  against the existing local Supabase and local application, with synthetic
+  customers and mocked/no-send email settings
 - `npm run lint` (zero errors; existing image and hook warnings remain)
 - `npm run build`
 - `git diff --check`
@@ -102,5 +106,10 @@ test send have been approved by the operator.
 The focused SQL regression covers brand consent eligibility, withdrawn-consent
 exclusion, customer-specific coupon isolation, idempotent campaign enqueueing,
 coupon redemption/reversal, loyalty qualification/idempotency and outbox
-claiming. Real Resend delivery is intentionally not verified in a local test
-environment.
+claiming. The local E2E covers campaign create/preview/schedule/cancel,
+segmentation, immediate queued-mail suppression, brand isolation, birthday
+deduplication, expiration, concurrent redemption, loyalty reversal, secure
+links/QR expiry, transactional receipts without marketing consent, retry
+claiming, duplicate prevention and America/Santiago dates. Real Resend
+delivery and a valid provider-signed webhook are intentionally not exercised
+locally.
