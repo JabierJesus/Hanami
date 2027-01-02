@@ -5,6 +5,7 @@ import { supabaseServer } from "@/lib/supabase-server";
 import { correlationId, enforceRateLimit } from "@/lib/rate-limit";
 import { structuredLog } from "@/lib/observability";
 import { getRuntimeConfig } from "@/lib/runtime-config";
+import { enqueueTransactionalOrderEmail } from "@/lib/email-outbox";
 
 export const runtime = "nodejs";
 
@@ -112,6 +113,11 @@ export async function POST(request: Request) {
       p_verified_amount: amount,
     });
     if (error) return jsonError(422);
+    try {
+      await enqueueTransactionalOrderEmail(referenceId, "order_confirmation");
+    } catch (emailError) {
+      structuredLog("transactional_email_queue_failed", { requestId, kind: "order_confirmation", error: emailError instanceof Error ? emailError.name : "unknown" });
+    }
   } else {
     const rejection = (payload as RejectPayload).message || (payload as RejectPayload).code || "klap_rejected";
     const { error } = await supabaseServer.rpc("reject_payment", {

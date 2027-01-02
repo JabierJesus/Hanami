@@ -16,6 +16,7 @@ const navigation = [
     href: "/admin/promotions",
     icon: "%",
   },
+  { name: "Marketing", href: "/admin/marketing", icon: "M" },
   { name: "Reconciliación", href: "/admin/reconciliation", icon: "R" },
 ];
 

@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
 import { requireAdmin, requirePos } from "@/lib/admin-auth";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { resolveBrandFromRequest } from "@/lib/brand-config";
 
 export async function GET(request: Request) {
   const { authorized } = await requirePos();
@@ -15,6 +17,9 @@ export async function GET(request: Request) {
     );
   }
 
+  const brandId = resolveBrandFromRequest(request);
+  if (!brandId) return NextResponse.json({ error: "Marca no reconocida" }, { status: 421 });
+
   const limited = await enforceRateLimit(request, "admin_sensitive");
   if (limited) return limited;
 
@@ -23,6 +28,15 @@ export async function GET(request: Request) {
     const search =
       searchParams.get("search")?.trim() || "";
     const customerId = searchParams.get("customerId")?.trim() || "";
+
+    if (/^[a-f0-9]{64}$/i.test(search)) {
+      const { data: accessToken } = await supabaseServer.from("loyalty_access_tokens").select("customer_id,expires_at").eq("token_hash", createHash("sha256").update(search).digest("hex")).maybeSingle();
+      if (accessToken && new Date(accessToken.expires_at).getTime() > Date.now()) {
+        const { data: scannedCustomer, error: scannedCustomerError } = await supabaseServer.from("customers").select("id,name,phone,email,birthday,marketing_consent").eq("id", accessToken.customer_id).maybeSingle();
+        if (scannedCustomerError) return NextResponse.json({ error: "No se pudo identificar el cliente" }, { status: 500 });
+        return NextResponse.json({ customers: scannedCustomer ? [scannedCustomer] : [] }, { headers: { "Cache-Control": "private, no-store" } });
+      }
+    }
 
     if (customerId) {
       const { data, error } = await supabaseServer
@@ -63,8 +77,12 @@ export async function GET(request: Request) {
       );
     }
 
+    const { data: consents } = data.length
+      ? await supabaseServer.from("customer_brand_consents").select("customer_id,marketing_consent").eq("brand_id", brandId).in("customer_id", data.map((customer) => customer.id))
+      : { data: [] };
+    const consentByCustomer = new Map((consents || []).map((consent) => [consent.customer_id, consent.marketing_consent]));
     return NextResponse.json({
-      customers: data || [],
+      customers: data.map((customer) => ({ ...customer, marketing_consent: consentByCustomer.get(customer.id) === true })),
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("Customer GET error:", error);
@@ -210,7 +228,11 @@ export async function PATCH(request: Request) {
   const birthday = body?.birthday === null || typeof body?.birthday === "string" ? body.birthday || null : undefined;
   const marketingConsent = typeof body?.marketingConsent === "boolean" ? body.marketingConsent : undefined;
   if (!id || !name || phone === undefined || email === undefined || birthday === undefined || marketingConsent === undefined) return NextResponse.json({ error: "Datos de cliente incompletos" }, { status: 400 });
-  const { data, error } = await supabaseServer.from("customers").update({ name, phone, email, birthday, marketing_consent: marketingConsent, marketing_consent_at: marketingConsent ? new Date().toISOString() : null }).eq("id", id).select("id,name,phone,email,birthday,marketing_consent").single();
+  const brandId = resolveBrandFromRequest(request);
+  if (!brandId) return NextResponse.json({ error: "Marca no reconocida" }, { status: 421 });
+  const { data, error } = await supabaseServer.from("customers").update({ name, phone, email, birthday }).eq("id", id).select("id,name,phone,email,birthday,marketing_consent").single();
   if (error) { console.error("Customer update error:", error); return NextResponse.json({ error: "No se pudo actualizar el cliente" }, { status: 500 }); }
-  return NextResponse.json({ customer: data });
+  const { error: consentError } = await supabaseServer.rpc("record_customer_marketing_consent", { p_customer_id: id, p_brand_id: brandId, p_consented: marketingConsent, p_source: "admin_customer_profile" });
+  if (consentError) { console.error("Customer consent update error", { code: consentError.code }); return NextResponse.json({ error: "No se pudo actualizar el consentimiento" }, { status: 500 }); }
+  return NextResponse.json({ customer: { ...data, marketing_consent: marketingConsent } });
 }

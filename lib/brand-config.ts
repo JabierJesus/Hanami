@@ -55,7 +55,7 @@ const brandConfigs: Record<BrandId, BrandConfig> = {
     },
     allowedHostnames: ["hanami.cl", "www.hanami.cl", "hanami-staging-javier-22f3.vercel.app", "hanami.localhost"],
     previewHostPrefixes: ["hanami-staging-"],
-    navigation: ["/", "/menu", "/nosotros", "/como-llegar", "/pedido", "/por-mayor"],
+    navigation: ["/", "/menu", "/nosotros", "/como-llegar", "/pedido", "/fidelidad", "/por-mayor"],
     contact: {
       email: null,
       phone: null,
@@ -84,7 +84,7 @@ const brandConfigs: Record<BrandId, BrandConfig> = {
     },
     allowedHostnames: ["moteconhuesillomirador.cl", "www.moteconhuesillomirador.cl", "mirador.localhost"],
     previewHostPrefixes: ["mirador-staging-"],
-    navigation: ["/", "/menu", "/nosotros", "/como-llegar", "/pedido", "/por-mayor"],
+    navigation: ["/", "/menu", "/nosotros", "/como-llegar", "/pedido", "/fidelidad", "/por-mayor"],
     contactLegacy: {
       email: null,
       phone: null,

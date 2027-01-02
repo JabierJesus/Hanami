@@ -66,7 +66,7 @@ create function auth.uid() returns uuid language sql stable as 'select null::uui
   $tuuTerminalMigrationPath = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\migrations\20270101000300_tuu_terminal_foundation.sql"
   Get-Content -Raw -LiteralPath $tuuTerminalMigrationPath | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "TUU terminal foundation migration failed." }
-  foreach ($securityMigration in '20270101000400_pos_transaction_attempts.sql','20270101000500_internal_operations.sql','20270101000600_security_remediation_contracts.sql') {
+  foreach ($securityMigration in '20270101000400_pos_transaction_attempts.sql','20270101000500_internal_operations.sql','20270101000600_security_remediation_contracts.sql','20270101000700_crm_marketing_automation.sql','20270101000800_loyalty_customer_access.sql') {
     $securityMigrationPath = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\migrations\$securityMigration"
     Get-Content -Raw -LiteralPath $securityMigrationPath | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Security remediation migration failed: $securityMigration" }
@@ -83,6 +83,9 @@ create function auth.uid() returns uuid language sql stable as 'select null::uui
   $securityRemediationPath = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\tests\security_remediation_contracts.sql"
   Get-Content -Raw -LiteralPath $securityRemediationPath | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "Security remediation contract tests failed." }
+  $crmMarketingPath = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\tests\crm_marketing_regression.sql"
+  Get-Content -Raw -LiteralPath $crmMarketingPath | docker exec -i supabase_db_hanami psql -U postgres -d $dbName -v ON_ERROR_STOP=1 | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "CRM marketing regression tests failed." }
   $posConcurrencyPath = Join-Path (Split-Path -Parent $PSScriptRoot) "supabase\tests\security_remediation_concurrency.sql"
   $posJobs = 1..8 | ForEach-Object {
     Start-Job -ScriptBlock {

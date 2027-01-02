@@ -369,6 +369,21 @@ export async function POST(request: Request) {
         );
     }
 
+    if (wantsMarketing) {
+      const { error: consentError } = await supabaseServer.rpc("record_customer_marketing_consent", {
+        p_customer_id: customer.id,
+        p_brand_id: brandId,
+        p_consented: true,
+        p_source: "guest_checkout",
+        p_metadata: { channel: "online_checkout" },
+      });
+      if (consentError) {
+        console.error("ERROR REGISTRANDO CONSENTIMIENTO DE MARKETING:", { code: consentError.code });
+        await supabaseServer.from("customers").delete().eq("id", customer.id);
+        return NextResponse.json({ error: "No se pudo registrar el consentimiento de marketing" }, { status: 503 });
+      }
+    }
+
     const { data: unresolvedPayments, error: unresolvedPaymentsError } =
       await supabaseServer
         .from("orders")

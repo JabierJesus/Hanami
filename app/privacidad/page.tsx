@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { FormEvent, useState, useSyncExternalStore } from "react";
+import { getBrandConfig, resolveBrandFromHostname, type BrandId } from "@/lib/brand-config";
 
 const requestTypes = [
   {
@@ -21,7 +22,7 @@ const requestTypes = [
     label: "Solicitar eliminación de mis datos",
   },
   {
-    value: "objection",
+    value: "opposition",
     label: "Oponerme a un tratamiento de mis datos",
   },
   {
@@ -31,6 +32,11 @@ const requestTypes = [
 ];
 
 export default function PrivacyPage() {
+  const brandId = useSyncExternalStore(
+    () => () => undefined,
+    () => resolveBrandFromHostname(window.location.hostname) || "hanami",
+    () => "hanami",
+  ) as BrandId;
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -42,6 +48,7 @@ export default function PrivacyPage() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
+  const brand = getBrandConfig(brandId);
 
   async function handleSubmit(
     event: FormEvent<HTMLFormElement>
@@ -106,7 +113,7 @@ export default function PrivacyPage() {
             href="/"
             className="text-sm font-medium text-neutral-500 hover:text-neutral-900"
           >
-            ← Volver a Hanami
+            ← Volver a {brand.displayName}
           </Link>
 
           <h1 className="mt-6 text-4xl font-bold tracking-tight">
@@ -114,7 +121,7 @@ export default function PrivacyPage() {
           </h1>
 
           <p className="mt-4 text-lg leading-8 text-neutral-600">
-            En Hanami nos importa que tengas claridad
+            En {brand.displayName} nos importa que tengas claridad
             sobre qué información recopilamos, para qué
             la utilizamos y cómo puedes ejercer tus
             derechos.
@@ -153,7 +160,7 @@ export default function PrivacyPage() {
               comunicaciones de marketing, también
               podremos utilizar tu correo electrónico para
               enviarte promociones, novedades y beneficios
-              de Hanami.
+              de {brand.displayName}.
             </p>
           </section>
 
@@ -172,6 +179,21 @@ export default function PrivacyPage() {
               Puedes retirar tu consentimiento en cualquier
               momento. Para hacerlo, selecciona la opción
               correspondiente en el formulario de esta página.
+            </p>
+
+            <p className="mt-3 leading-7 text-neutral-700">
+              Si participas en fidelización, podemos registrar tu progreso,
+              compras calificadas y recompensas. Las promociones pueden usar
+              segmentos como cumpleaños, primera compra, inactividad o gasto,
+              pero solo se envían cuando existe consentimiento de marketing
+              para esta marca.
+            </p>
+
+            <p className="mt-3 leading-7 text-neutral-700">
+              Las comunicaciones transaccionales necesarias para confirmar una
+              compra, informar que un pedido está listo o entregar un
+              comprobante operativo son independientes del marketing y pueden
+              enviarse cuando corresponda a la compra.
             </p>
           </section>
 
@@ -357,7 +379,7 @@ export default function PrivacyPage() {
             </h2>
 
             <p className="mt-3 leading-7 text-neutral-700">
-              Si necesitas comunicarte con Hanami por
+              Si necesitas comunicarte con {brand.displayName} por
               asuntos relacionados con privacidad o datos
               personales, puedes utilizar este formulario
               para dejar registrada tu solicitud.

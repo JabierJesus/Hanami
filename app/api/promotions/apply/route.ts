@@ -209,7 +209,7 @@ export async function POST(request: NextRequest) {
 
     const { data, error } =
       await supabaseServer.rpc(
-        "apply_promotion",
+        "apply_promotion_for_brand",
         {
           p_code: cleanCode,
           p_cart: cart,
@@ -224,6 +224,7 @@ export async function POST(request: NextRequest) {
               ? locationId
               : null,
           p_channel: "online",
+          p_brand_id: brandId,
         }
       );
 

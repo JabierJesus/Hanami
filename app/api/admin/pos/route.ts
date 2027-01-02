@@ -3,6 +3,7 @@ import { supabaseServer } from "@/lib/supabase-server";
 import { requirePosLocation } from "@/lib/admin-auth";
 import { createPosRequestFingerprint } from "@/lib/pos-idempotency";
 import { consumeRateLimit, limiterUnavailableResponse, rateLimitedResponse } from "@/lib/rate-limit";
+import { enqueueTransactionalOrderEmail } from "@/lib/email-outbox";
 
 export async function GET(request: Request) {
   const locationId = new URL(request.url).searchParams.get("locationId");
@@ -53,6 +54,11 @@ export async function POST(request: Request) {
     }
     if ((data as { status?: string } | null)?.status === "reconciliation_required") return NextResponse.json({ error: "Esta venta requiere revisión antes de intentar otra operación.", status: "reconciliation_required" }, { status: 409 });
     if ((data as { status?: string } | null)?.status === "failed") return NextResponse.json({ error: "No se pudo completar la venta", status: "failed" }, { status: 400 });
+    const orderId = data && typeof data === "object" && "orderId" in data && typeof data.orderId === "string" ? data.orderId : null;
+    if (orderId) {
+      try { await enqueueTransactionalOrderEmail(orderId, "receipt"); }
+      catch (emailError) { console.error("POS receipt queue failed", { error: emailError instanceof Error ? emailError.name : "unknown" }); }
+    }
     return NextResponse.json(data);
   } catch (error) {
     console.error("POS API error", { error: error instanceof Error ? error.name : "unknown" });

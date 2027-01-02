@@ -481,6 +481,16 @@ export default function POSPage() {
     }
   }
 
+  async function redeemCustomerReward() {
+    if (!customer || !selectedLocation) return;
+    try {
+      const response = await fetch("/api/admin/pos/loyalty", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ customerId: customer.id, locationId: selectedLocation, idempotencyKey: crypto.randomUUID() }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "No se pudo canjear la recompensa.");
+      setSuccessMessage(`Recompensa canjeada${data.reward ? `: ${data.reward}` : "."}`);
+    } catch (err) { setError(err instanceof Error ? err.message : "No se pudo canjear la recompensa."); }
+  }
+
   async function loadSalesHistory() {
     if (!selectedLocation) return;
     setHistoryLoading(true);
@@ -730,6 +740,8 @@ export default function POSPage() {
                   <p className="text-gray-500">
                     {customer.phone}
                   </p>
+
+                  <button type="button" onClick={redeemCustomerReward} className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:border-gray-500">Canjear recompensa</button>
                 </div>
               )}
 
@@ -981,7 +993,7 @@ export default function POSPage() {
                         searchCustomers();
                       }
                     }}
-                    placeholder="Buscar por nombre o teléfono"
+                    placeholder="Nombre, teléfono o escanea QR de fidelización"
                     className="min-w-0 flex-1 rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm text-gray-900 outline-none focus:border-black"
                   />
 

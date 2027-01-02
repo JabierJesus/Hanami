@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { consumeRateLimit, limiterUnavailableResponse, rateLimitedResponse } from "@/lib/rate-limit";
+import { enqueueTransactionalOrderEmail } from "@/lib/email-outbox";
 
 const validStatuses = [
   "pending",
@@ -195,6 +196,15 @@ export async function PATCH(request: Request) {
     if (status === "completed") {
       const { error: loyaltyError } = await supabaseServer.rpc("accrue_loyalty_for_order", { p_order_id: orderId });
       if (loyaltyError) console.error("LOYALTY ACCRUAL DEFERRED:", loyaltyError);
+    }
+
+    if (status === "ready" || status === "completed") {
+      const emailKind = status === "ready" ? "pickup_ready" : "receipt";
+      try {
+        await enqueueTransactionalOrderEmail(orderId, emailKind);
+      } catch (emailError) {
+        console.error("TRANSACTIONAL EMAIL QUEUE FAILED", { kind: emailKind, error: emailError instanceof Error ? emailError.name : "unknown" });
+      }
     }
 
     return NextResponse.json({

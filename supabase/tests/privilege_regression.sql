@@ -56,6 +56,15 @@ declare
     ,'public.accrue_loyalty_for_order(uuid)'::regprocedure
     ,'public.reverse_loyalty_for_order(uuid)'::regprocedure
     ,'public.redeem_loyalty_reward(uuid, text)'::regprocedure
+    ,'public.apply_promotion_for_brand(text, jsonb, uuid, uuid, text, text)'::regprocedure
+    ,'public.record_customer_marketing_consent(uuid, text, boolean, text, jsonb)'::regprocedure
+    ,'public.withdraw_customer_marketing_consent(uuid, text, text)'::regprocedure
+    ,'public.preview_marketing_campaign(uuid)'::regprocedure
+    ,'public.issue_campaign_coupon(uuid, uuid)'::regprocedure
+    ,'public.issue_campaign_coupon_event(uuid, uuid, text)'::regprocedure
+    ,'public.enqueue_marketing_campaign(uuid, text)'::regprocedure
+    ,'public.enqueue_marketing_recipient_for_event(uuid, uuid, text, text)'::regprocedure
+    ,'public.claim_email_outbox(integer)'::regprocedure
   ];
 begin
   if current_setting('server_version_num')::int >= 170000 then

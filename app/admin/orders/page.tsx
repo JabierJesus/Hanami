@@ -466,6 +466,17 @@ export default function AdminOrders() {
     }
   }
 
+  async function resendReceipt(orderId: string) {
+    try {
+      const response = await fetch(`/api/admin/orders/${orderId}/receipt`, { method: "POST" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "No se pudo preparar el comprobante.");
+      alert("El comprobante quedó preparado para envío.");
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "No se pudo preparar el comprobante.");
+    }
+  }
+
   function getStatusLabel(status: string) {
     switch (status) {
       case "pending":
@@ -948,6 +959,15 @@ export default function AdminOrders() {
                       El pedido fue entregado al cliente.
                     </p>
 
+                    {order.customers?.email && (
+                      <button
+                        onClick={() => resendReceipt(order.id)}
+                        className="mt-3 rounded-xl border border-zinc-700 px-4 py-2 text-sm font-semibold text-zinc-200 transition hover:bg-zinc-800"
+                      >
+                        Reenviar comprobante
+                      </button>
+                    )}
+
                     <button
                       onClick={() =>
                         updateStatus(
@@ -973,6 +993,14 @@ export default function AdminOrders() {
                       Esta venta se mantiene en el historial y
                       no puede volver a activarse.
                     </p>
+                    {order.customers?.email && (
+                      <button
+                        onClick={() => resendReceipt(order.id)}
+                        className="mt-3 rounded-xl border border-red-800/60 px-4 py-2 text-sm font-semibold text-red-200 transition hover:bg-red-900/50"
+                      >
+                        Reenviar comprobante
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

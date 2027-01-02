@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { resolveBrandFromRequest } from "@/lib/brand-config";
 
 const validRequestTypes = [
   "marketing_unsubscribe",
@@ -191,6 +192,21 @@ export async function POST(request: Request) {
 
     if (customer) {
       customerId = customer.id;
+    }
+
+    if (customerId && requestType === "marketing_unsubscribe") {
+      const brandId = resolveBrandFromRequest(request);
+      if (brandId) {
+        const { error: consentError } = await supabaseServer.rpc("withdraw_customer_marketing_consent", {
+          p_customer_id: customerId,
+          p_brand_id: brandId,
+          p_source: "privacy_request",
+        });
+        if (consentError) {
+          console.error("Privacy consent withdrawal error", { code: consentError.code });
+          return NextResponse.json({ error: "No se pudo procesar la solicitud." }, { status: 500 });
+        }
+      }
     }
 
     const {

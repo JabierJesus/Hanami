@@ -63,6 +63,14 @@ export default function Home() {
             </a>
 
             <a
+              href="/fidelidad"
+              className="rounded-full px-2.5 py-2 transition-colors hover:bg-[#FCEEF2] hover:text-[#C96F8D] sm:rounded-none sm:px-0 sm:py-0"
+              aria-label="Fidelización"
+            >
+              <span className="hidden sm:inline">Fidelización</span>
+            </a>
+
+            <a
               href="https://www.instagram.com/hanami.heladeria/"
               target="_blank"
               rel="noreferrer"
