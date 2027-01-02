@@ -4,6 +4,10 @@ Base commit: `183d6d9` plus the release-preparation changes in this branch.
 
 This procedure prepares one production release with integrated payments disabled. It does not deploy, apply hosted migrations, or activate Klap/TUU.
 
+The ordered operator procedure is maintained in
+`FINAL_DEPLOYMENT_RUNBOOK.md`; this document remains the release gate and
+evidence summary.
+
 ## Release scope
 
 Included: Hanami and Mirador storefronts, administration, employee management, inventory, CRM, loyalty configuration, sales reporting, POS cash/transfer/manual-card confirmation, and wholesale inquiries when Resend is configured.

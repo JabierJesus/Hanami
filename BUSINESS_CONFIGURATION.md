@@ -21,7 +21,17 @@ Do not publish placeholder addresses, hours, phone numbers, prices, photographs,
 
 ## Catalog, prices, and inventory
 
-Supply and approve these values in the Supabase catalog; the UI reads the database catalog rather than treating `data/products.ts` as the operational source:
+The repository contains the following catalog-shaped values in `data/products.ts`. They are useful source material for the operator, but they are not production approval and are not the operational database catalog. The referenced product photographs are not present under `public/`; do not publish these rows until the operator confirms the catalog and loads approved records into Supabase.
+
+| Category | Products found in the repository | Repository price | Photo status |
+| --- | --- | ---: | --- |
+| Mochis | Mochi Anko; Mochi Matcha; Mochi Yuzu; Mochi Sakura; Mochi Cheesecake de Frambuesa; Mochi Cheesecake de Maracuyá; Mochi Cheesecake Oreo con Nutella; Mochi Cheesecake Brownie Manjar; Mochi Tiramisú; Mochi Bon O Bon; Mochi Oreo con Leche Condensada | CLP 3,000 each | Referenced paths are absent; replace with approved photographs |
+| Taiyakis | Taiyaki Oreo; Taiyaki Anko; Taiyaki Pistacho; Taiyaki Nutella | CLP 3,500 each | Referenced paths are absent; replace with approved photographs |
+| Onigiris | Onigiri Bulgogi; Onigiri Bimbap; Onigiri Kimchi Salteado; Onigiri Atún; Onigiri Atún Picante; Onigiri Salmón Asado | CLP 3,500 each | Referenced paths are absent; replace with approved photographs |
+
+The onigiri entries also contain the options `Soya` and `Teriyaki`. Confirm whether those options, prices and product names remain current. The database and administrator product workflow are authoritative; do not run `supabase/seed.sql`, `supabase/hosted/seed_catalog_only.sql`, or `supabase/hosted/seed_multibrand_catalog_only.sql` against production because those files contain synthetic staging rows and locations.
+
+Supply and approve these values in the production Supabase catalog; the UI reads the database catalog rather than treating `data/products.ts` as the operational source:
 
 - Product name, description, SKU, category, active visibility, and brand visibility.
 - Final CLP price and tax/business treatment for every product and variation.
@@ -37,7 +47,7 @@ Initial location records and employee assignments must be created by an administ
 | Location | Address | Hours | Phone | Hanami pickup | Mirador pickup | Inventory owner | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Vivo Imperio | `PENDING` | `PENDING` | `PENDING` | `PENDING` | `PENDING` | `PENDING` | `PENDING` |
-| Mirador | Confirm address above | `PENDING` | `PENDING` | `PENDING` | `PENDING` | `PENDING` | `PENDING` |
+| Mirador | `Vicuña Mackenna Oriente 6.420, local 3, La Florida, Santiago` (legacy value; confirm before publication) | `PENDING` | `PENDING` | `PENDING` | `PENDING` | `PENDING` | `PENDING` |
 
 The location UUIDs currently represented by the application are documented in `lib/brand-config.ts`; operators must verify the production database IDs before assigning inventory or staff.
 
@@ -88,3 +98,15 @@ Production values are supplied in Vercel encrypted environment configuration and
 - `HANAMI_RATE_LIMITING_ENABLED=true`.
 
 Do not configure Klap keys, Klap URLs, `VERCEL_AUTOMATION_BYPASS_SECRET`, or TUU credentials for this release.
+
+## Repository evidence that is already available
+
+- Hanami display name: `Hanami`.
+- Hanami logo: `public/images/hanami-logo.jpg`.
+- Hanami Instagram: `https://www.instagram.com/hanami.heladeria/`.
+- Mirador display name: `Mote con Huesillo Mirador`.
+- Mirador legacy address: `Vicuña Mackenna Oriente 6.420, local 3, La Florida, Santiago`; this still requires confirmation.
+- Location labels represented in the application: `Vivo Imperio` and `Mirador`.
+- Public domains represented in the application: `hanami.cl` and `moteconhuesillomirador.cl`, with optional `www` hostnames.
+
+These values are not a substitute for legal-name, location, hours, contact, catalog, inventory, or branding approval. No Mirador logo, Mirador social link, approved product photographs, phone numbers, business email addresses, opening hours, or wholesale mailbox were found in the repository.
