@@ -5,6 +5,8 @@ import {
 import { NextResponse, type NextRequest } from "next/server";
 import { authorizeWithClient } from "@/lib/admin-role";
 import { supabaseCookieOptions } from "@/lib/supabase/cookie-options";
+import { isAllowedAdminMutationOrigin } from "@/lib/admin-origin";
+import { resolveBrandFromHostname } from "@/lib/brand-config";
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({
@@ -66,7 +68,11 @@ export async function proxy(request: NextRequest) {
   const isAdminApi = request.nextUrl.pathname.startsWith("/api/admin/");
   if (isAdminApi && ["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
     const origin = request.headers.get("origin");
-    if (!origin || origin !== request.nextUrl.origin) {
+    const host = request.headers.get("host");
+    const trustedHostOrigin = host && resolveBrandFromHostname(host)
+      ? `${request.nextUrl.protocol}//${host}`
+      : null;
+    if (!isAllowedAdminMutationOrigin(origin, request.nextUrl.origin, trustedHostOrigin)) {
       return NextResponse.json({ error: "Origen no autorizado" }, { status: 403 });
     }
   }
